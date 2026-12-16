@@ -1,0 +1,26 @@
+<section id="sidecar-ambient" lang="pt-BR" data-transition="fade">
+<h2>Dois lugares para o proxy</h2>
+<div class="row" style="gap:64px">
+<div class="col" style="width:800px">
+<h3>Sidecar: um por aplicação</h3>
+<div class="col" style="background:#E4ECF1;border-radius:12px;padding:32px;gap:16px">
+<div class="row" style="gap:16px"><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Pedidos</p><p style="width:300px;padding:16px 20px;background:#0A6E63;color:#F5F8FA;border-radius:8px">Proxy</p></div>
+<div class="row" style="gap:16px"><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Cobrança</p><p style="width:300px;padding:16px 20px;background:#0A6E63;color:#F5F8FA;border-radius:8px">Proxy</p></div>
+<div class="row" style="gap:16px"><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Estoque</p><p style="width:300px;padding:16px 20px;background:#0A6E63;color:#F5F8FA;border-radius:8px">Proxy</p></div>
+</div>
+<p><b>Separação forte.</b> Cada proxy atende uma aplicação e guarda uma identidade.</p>
+<p class="muted">Cada cópia consome memória, e atualizá-la exige reiniciar a aplicação.</p>
+</div>
+<div class="col" style="width:800px">
+<h3>Ambient: um por servidor</h3>
+<div class="row" style="background:#E4ECF1;border-radius:12px;padding:32px;gap:16px">
+<div class="col" style="gap:16px"><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Pedidos</p><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Cobrança</p><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Estoque</p></div>
+<div style="width:300px;padding:16px 20px;background:#0A6E63;color:#F5F8FA;border-radius:8px"><p>Agente único</p></div>
+</div>
+<p><b>Leve e invisível.</b> As aplicações entram sem alteração e sem reinício.</p>
+<p class="muted">O agente guarda as identidades de todo o servidor, por isso precisa ser bem protegido.</p>
+</div>
+</div>
+<p class="source">O Istio chama o seu agente por nó de “ztunnel”. Fonte: istio.io, visão geral do modo ambient. O Omnimesh usa um agente por servidor.</p>
+<aside>Nenhum dos dois é o certo para todos. Os sidecars vieram primeiro e oferecem o isolamento mais claro. O modelo ambient coloca um agente em cada nó. Ele combina muito bem com servidores comuns, porque neles não existe um pod onde injetar um segundo contêiner. O Omnimesh segue esse modelo.</aside>
+</section>

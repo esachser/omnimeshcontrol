@@ -1,0 +1,12 @@
+<section id="principles" class="tint" data-transition="fade">
+<h2>Six design choices in Omnimesh</h2>
+<div class="grid3" style="row-gap:64px">
+<div class="cell"><h3>Native capture</h3><p class="muted">A Windows driver and Linux firewall rules, so that applications need no change.</p></div>
+<div class="cell"><h3>One agent per server</h3><p class="muted">No extra proxy beside each application, and no restart to join.</p></div>
+<div class="cell"><h3>Open identity</h3><p class="muted">SPIFFE names and SPIRE certificates, given to the process that really made the call.</p></div>
+<div class="cell"><h3>Known protocols</h3><p class="muted">HTTP/2 tunnels with mTLS, the same HBONE idea that Istio ambient uses.</p></div>
+<div class="cell"><h3>Deny by default</h3><p class="muted">A service can be called only when a rule allows it.</p></div>
+<div class="cell"><h3>No cluster required</h3><p class="muted">The control plane is one program. Storage is etcd today, with PostgreSQL planned.</p></div>
+</div>
+<aside>HBONE means HTTP-based overlay network environment. Using the same idea as Istio does not mean that the two work together today. That has not been tested. Deny by default applies when strict mode is on, which is the default mode.</aside>
+</section>

@@ -1,0 +1,24 @@
+<section id="planes" data-transition="fade">
+<h2>Two parts: one decides, one carries traffic</h2>
+<!-- control 512,0,640,150  zoneA 0,290,720,370  zoneB 944,290,720,370  appA 40,420,260,160  proxyA 400,420,280,160  proxyB 984,420,280,160  appB 1364,420,260,160 -->
+<div class="host">
+<div class="zone" style="left:0;top:290px;width:720px;height:370px"></div>
+<div class="zone" style="left:944px;top:290px;width:720px;height:370px"></div>
+<div class="box navy" style="left:512px;top:0;width:640px;height:150px"><h3>Control plane</h3><p style="font-size:24px">Knows services, identities and rules</p></div>
+<div class="box" style="left:40px;top:420px;width:260px;height:160px"><h3>Orders</h3><p style="font-size:24px">application</p></div>
+<div class="box fill" style="left:400px;top:420px;width:280px;height:160px"><h3>Proxy</h3><p style="font-size:24px">data plane</p></div>
+<div class="box fill" style="left:984px;top:420px;width:280px;height:160px"><h3>Proxy</h3><p style="font-size:24px">data plane</p></div>
+<div class="box" style="left:1364px;top:420px;width:260px;height:160px"><h3>Billing</h3><p style="font-size:24px">application</p></div>
+<x-connector x1="300" y1="500" x2="400" y2="500" style="border-width:3px"></x-connector>
+<x-connector x1="680" y1="500" x2="984" y2="500" style="border-width:4px;color:#0A6E63"></x-connector>
+<x-connector x1="1264" y1="500" x2="1364" y2="500" style="border-width:3px"></x-connector>
+<x-connector x1="540" y1="150" x2="540" y2="420" style="border-width:2px;border-style:dashed"></x-connector>
+<x-connector x1="1124" y1="150" x2="1124" y2="420" style="border-width:2px;border-style:dashed"></x-connector>
+<p class="tag" style="left:572px;top:200px;width:520px;text-align:center">rules, addresses, certificates</p>
+<p class="tag" style="left:40px;top:320px;width:400px">Server A</p>
+<p class="tag" style="left:1324px;top:320px;width:300px;text-align:right">Server B</p>
+<p class="tag teal" style="left:736px;top:440px;width:192px;text-align:center;font-weight:600">encrypted</p>
+</div>
+<p class="omni"><b>In Omnimesh:</b> the control plane is omnimeshcontrol, and the proxy is an agent on each server, omnimeshdp.</p>
+<aside>The data plane is on the path of every call, so it has to be fast and must keep working alone. The control plane is never on that path. If it stops, the proxies go on with the last rules they received. This separation is the most important idea in the architecture of any mesh.</aside>
+</section>

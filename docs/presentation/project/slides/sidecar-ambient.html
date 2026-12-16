@@ -1,0 +1,26 @@
+<section id="sidecar-ambient" data-transition="fade">
+<h2>Two places for the proxy</h2>
+<div class="row" style="gap:64px">
+<div class="col" style="width:800px">
+<h3>Sidecar: one per application</h3>
+<div class="col" style="background:#E4ECF1;border-radius:12px;padding:32px;gap:16px">
+<div class="row" style="gap:16px"><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Orders</p><p style="width:300px;padding:16px 20px;background:#0A6E63;color:#F5F8FA;border-radius:8px">Proxy</p></div>
+<div class="row" style="gap:16px"><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Billing</p><p style="width:300px;padding:16px 20px;background:#0A6E63;color:#F5F8FA;border-radius:8px">Proxy</p></div>
+<div class="row" style="gap:16px"><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Stock</p><p style="width:300px;padding:16px 20px;background:#0A6E63;color:#F5F8FA;border-radius:8px">Proxy</p></div>
+</div>
+<p><b>Strong separation.</b> Each proxy serves one application and holds one identity.</p>
+<p class="muted">Costs memory for each copy, and updating it means restarting the application.</p>
+</div>
+<div class="col" style="width:800px">
+<h3>Ambient: one per server</h3>
+<div class="row" style="background:#E4ECF1;border-radius:12px;padding:32px;gap:16px">
+<div class="col" style="gap:16px"><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Orders</p><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Billing</p><p style="width:352px;padding:14px 20px;border:2px solid #0E2233;border-radius:8px">Stock</p></div>
+<div style="width:300px;padding:16px 20px;background:#0A6E63;color:#F5F8FA;border-radius:8px"><p>Shared agent</p></div>
+</div>
+<p><b>Light and invisible.</b> Applications join without being changed or restarted.</p>
+<p class="muted">The agent holds the identities of the whole server, so it must be well protected.</p>
+</div>
+</div>
+<p class="source">Istio calls its per-node agent “ztunnel”. Source: istio.io, Ambient mode overview. Omnimesh uses one agent per server.</p>
+<aside>Neither is right for everyone. Sidecars came first and give the cleanest isolation. The ambient model puts one agent on each node. It suits ordinary servers especially well, because there is no pod in which to inject a second container. Omnimesh follows this model.</aside>
+</section>

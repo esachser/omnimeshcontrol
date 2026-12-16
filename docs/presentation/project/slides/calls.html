@@ -1,0 +1,17 @@
+<section id="calls" data-transition="fade">
+<h2>From one program to many services</h2>
+<div class="grid2" style="gap:96px">
+<div class="cell">
+<h3>One program</h3>
+<p>The order module calls the billing module inside the same process.</p>
+<p class="muted">The call is immediate, private and always goes to the right place. If the program is running, billing is there.</p>
+</div>
+<div class="cell">
+<h3 class="teal">Many services</h3>
+<p>The order service calls the billing service over a network.</p>
+<p class="muted">The call can be slow, lost, repeated, read by others, or sent to the wrong place. Billing may have moved, be overloaded, or be running two versions.</p>
+</div>
+</div>
+<p class="lead" style="margin-top:80px;width:1400px">Splitting the program moved its complexity to the space between the parts. A service mesh takes care of that space.</p>
+<aside>Start with something everyone knows. Inside one program a function call simply works. Once it crosses a network, every call needs answers that the program never had to give: where is the other side, who is it, may I call it, what if it does not answer?</aside>
+</section>

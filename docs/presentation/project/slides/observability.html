@@ -1,0 +1,11 @@
+<section id="observability" class="tint" data-transition="fade">
+<h2>Observability: the same view of every service</h2>
+<div class="grid3">
+<div class="panel"><h3>Metrics</h3><p>How many calls, how many errors, how long they take.</p><p class="muted">For each pair of services, without touching their code.</p></div>
+<div class="panel"><h3>Traces</h3><p>The path of one request through all the services.</p><p class="muted">Applications need to pass on a header to join the parts.</p></div>
+<div class="panel"><h3>Decisions</h3><p>Who called whom, and which rule allowed or denied it.</p><p class="muted">Useful for audits, and for “why can’t A talk to B?”</p></div>
+</div>
+<p class="lead" style="margin-top:72px;width:1500px">For many teams this is the first visible gain: an honest map of who depends on whom, including the old applications.</p>
+<p class="omni"><b>In Omnimesh:</b> OpenTelemetry metrics and traces, a Prometheus endpoint, and metrics for each access decision.</p>
+<aside>Be honest about traces. The mesh sees each call, but only the application can tell that an outgoing call belongs to a given incoming one. That is why it has to copy a header. Metrics and decisions need nothing from the application.</aside>
+</section>

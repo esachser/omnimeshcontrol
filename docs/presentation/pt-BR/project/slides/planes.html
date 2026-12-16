@@ -1,0 +1,24 @@
+<section id="planes" lang="pt-BR" data-transition="fade">
+<h2>Duas partes: uma decide, outra leva o tráfego</h2>
+<!-- control 512,0,640,150  zoneA 0,290,720,370  zoneB 944,290,720,370  appA 40,420,260,160  proxyA 400,420,280,160  proxyB 984,420,280,160  appB 1364,420,260,160 -->
+<div class="host">
+<div class="zone" style="left:0;top:290px;width:720px;height:370px"></div>
+<div class="zone" style="left:944px;top:290px;width:720px;height:370px"></div>
+<div class="box navy" style="left:512px;top:0;width:640px;height:150px"><h3>Plano de controle</h3><p style="font-size:24px">Conhece serviços, identidades e regras</p></div>
+<div class="box" style="left:40px;top:420px;width:260px;height:160px"><h3>Pedidos</h3><p style="font-size:24px">aplicação</p></div>
+<div class="box fill" style="left:400px;top:420px;width:280px;height:160px"><h3>Proxy</h3><p style="font-size:24px">plano de dados</p></div>
+<div class="box fill" style="left:984px;top:420px;width:280px;height:160px"><h3>Proxy</h3><p style="font-size:24px">plano de dados</p></div>
+<div class="box" style="left:1364px;top:420px;width:260px;height:160px"><h3>Cobrança</h3><p style="font-size:24px">aplicação</p></div>
+<x-connector x1="300" y1="500" x2="400" y2="500" style="border-width:3px"></x-connector>
+<x-connector x1="680" y1="500" x2="984" y2="500" style="border-width:4px;color:#0A6E63"></x-connector>
+<x-connector x1="1264" y1="500" x2="1364" y2="500" style="border-width:3px"></x-connector>
+<x-connector x1="540" y1="150" x2="540" y2="420" style="border-width:2px;border-style:dashed"></x-connector>
+<x-connector x1="1124" y1="150" x2="1124" y2="420" style="border-width:2px;border-style:dashed"></x-connector>
+<p class="tag" style="left:572px;top:200px;width:520px;text-align:center">regras, endereços, certificados</p>
+<p class="tag" style="left:40px;top:320px;width:400px">Servidor A</p>
+<p class="tag" style="left:1324px;top:320px;width:300px;text-align:right">Servidor B</p>
+<p class="tag teal" style="left:736px;top:440px;width:192px;text-align:center;font-weight:600">criptografado</p>
+</div>
+<p class="omni"><b>No Omnimesh:</b> o plano de controle é o omnimeshcontrol, e o proxy é um agente em cada servidor, o omnimeshdp.</p>
+<aside>O plano de dados está no caminho de todas as chamadas, por isso precisa ser rápido e continuar funcionando sozinho. O plano de controle nunca está nesse caminho. Se ele parar, os proxies seguem com as últimas regras que receberam. Essa separação é a ideia mais importante na arquitetura de qualquer mesh.</aside>
+</section>

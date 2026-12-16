@@ -1,0 +1,12 @@
+<section id="principles" lang="pt-BR" class="tint" data-transition="fade">
+<h2>Seis escolhas de projeto do Omnimesh</h2>
+<div class="grid3" style="row-gap:64px">
+<div class="cell"><h3>Captura nativa</h3><p class="muted">Um driver no Windows e regras de firewall no Linux, para que as aplicações não mudem.</p></div>
+<div class="cell"><h3>Um agente por servidor</h3><p class="muted">Sem proxy extra ao lado de cada aplicação e sem reinício para entrar.</p></div>
+<div class="cell"><h3>Identidade aberta</h3><p class="muted">Nomes SPIFFE e certificados SPIRE, dados ao processo que de fato fez a chamada.</p></div>
+<div class="cell"><h3>Protocolos conhecidos</h3><p class="muted">Túneis HTTP/2 com mTLS, a mesma ideia HBONE usada pelo Istio ambient.</p></div>
+<div class="cell"><h3>Negar por padrão</h3><p class="muted">Um serviço só pode ser chamado quando uma regra permite.</p></div>
+<div class="cell"><h3>Cluster não é obrigatório</h3><p class="muted">O plano de controle é um programa. Usa etcd hoje, com PostgreSQL planejado.</p></div>
+</div>
+<aside>HBONE significa HTTP-based overlay network environment. Usar a mesma ideia do Istio não significa que os dois funcionem juntos hoje. Isso não foi testado. Negar por padrão vale quando o modo strict está ativo, que é o modo padrão.</aside>
+</section>

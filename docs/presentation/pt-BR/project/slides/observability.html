@@ -1,0 +1,11 @@
+<section id="observability" lang="pt-BR" class="tint" data-transition="fade">
+<h2>Observabilidade: a mesma visão de todos os serviços</h2>
+<div class="grid3">
+<div class="panel"><h3>Métricas</h3><p>Quantas chamadas, quantos erros, quanto tempo levam.</p><p class="muted">Para cada par de serviços, sem mexer no código deles.</p></div>
+<div class="panel"><h3>Traces</h3><p>O caminho de uma requisição por todos os serviços.</p><p class="muted">As aplicações precisam repassar um cabeçalho para unir as partes.</p></div>
+<div class="panel"><h3>Decisões</h3><p>Quem chamou quem, e qual regra permitiu ou negou.</p><p class="muted">Útil para auditorias e para “por que A não fala com B?”</p></div>
+</div>
+<p class="lead" style="margin-top:72px;width:1500px">Para muitas equipes, este é o primeiro ganho visível: um mapa fiel de quem depende de quem, incluindo as aplicações antigas.</p>
+<p class="omni"><b>No Omnimesh:</b> métricas e traces com OpenTelemetry, endpoint Prometheus e métricas de cada decisão de acesso.</p>
+<aside>Seja transparente sobre os traces. O mesh vê cada chamada, mas só a aplicação sabe que uma chamada de saída pertence a uma determinada chamada de entrada. Por isso ela precisa copiar um cabeçalho. Métricas e decisões não exigem nada da aplicação.</aside>
+</section>

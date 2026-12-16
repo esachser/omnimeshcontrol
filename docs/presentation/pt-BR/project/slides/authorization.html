@@ -1,0 +1,13 @@
+<section id="authorization" lang="pt-BR" class="tint" data-transition="fade">
+<h2>Autorização: regras sobre serviços, não endereços</h2>
+<table>
+<tr><th style="width:360px">Pergunta</th><th style="width:600px">Firewall</th><th>Service mesh</th></tr>
+<tr><td><b>Quem</b></td><td>10.2.0.0/16</td><td>O serviço “pedidos”</td></tr>
+<tr><td><b>Pode fazer o quê</b></td><td>Acessar a porta 443</td><td>Ler faturas, mas não apagá-las</td></tr>
+<tr><td><b>Quando um servidor muda</b></td><td>Alguém edita a regra</td><td>Nada muda</td></tr>
+<tr><td><b>Se não há regra</b></td><td>Muitas vezes aberto dentro da rede</td><td>Pode ser negado por padrão</td></tr>
+</table>
+<p class="lead" style="margin-top:56px;width:1300px">Se um serviço for comprometido, o invasor alcança apenas o que aquele serviço podia chamar.</p>
+<p class="omni"><b>No Omnimesh:</b> as regras usam o serviço, a porta, o método HTTP e o caminho, e negam por padrão.</p>
+<aside>Os dois trabalham juntos. O firewall continua separando redes. O mesh acrescenta uma regra no nível em que as pessoas pensam: este serviço pode fazer isto com aquele. Esse é o lado prático do que se chama de confiança zero, ou zero trust.</aside>
+</section>

@@ -1,0 +1,12 @@
+<section id="resilience" data-transition="fade">
+<h2>Traffic: failures stay small, releases go step by step</h2>
+<div class="grid2" style="row-gap:56px;gap:64px">
+<div class="cell"><h3>Retries and timeouts</h3><p class="muted">A brief failure is retried on another copy. A call that takes too long ends, and does not block the caller.</p></div>
+<div class="cell"><h3>Circuit breaker</h3><p class="muted">After repeated failures, calls stop for a moment, so that the service can recover.</p></div>
+<div class="cell"><h3>Gradual release</h3><p class="muted">Send 5% of calls to the new version, look at the errors, then increase or go back.</p></div>
+<div class="cell"><h3>Load balancing</h3><p class="muted">Calls go to the healthy copies, and to those that are least busy.</p></div>
+</div>
+<p style="margin-top:56px">A caution: repeating “charge the card” is dangerous. Retries need to know which calls are safe to repeat.</p>
+<p class="omni"><b>In Omnimesh:</b> balancing, retries and gradual release are in the code. The circuit breaker is planned for 0.4.</p>
+<aside>Retries are the feature that most often causes harm when badly configured. If three layers each retry three times, one user click can become twenty-seven calls. A good mesh limits the total with a retry budget.</aside>
+</section>

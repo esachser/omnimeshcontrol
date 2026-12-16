@@ -1,0 +1,13 @@
+<section id="capture" lang="pt-BR" class="tint" data-transition="fade">
+<h2>Captura em cada plataforma</h2>
+<table>
+<tr><th style="width:230px">Plataforma</th><th style="width:900px">Como as conexões são capturadas</th><th>Situação</th></tr>
+<tr><td><b>Windows</b></td><td>Driver de kernel na Windows Filtering Platform, com WinDivert como alternativa</td><td>Implementado; assinado na 0.4</td></tr>
+<tr><td><b>Linux</b></td><td>Regras nftables ou iptables; eBPF em avaliação</td><td>Implementado</td></tr>
+<tr><td><b>Kubernetes</b></td><td>Agente em cada nó, com regras dentro da rede de cada pod</td><td>Previsto para a 0.5</td></tr>
+<tr><td><b>macOS</b></td><td>Network Extension da Apple, primeiro para saída</td><td>Previsto para a 0.6</td></tr>
+<tr><td><b>z/OS</b></td><td>Gateway ao lado do mainframe, com AT-TLS no último trecho</td><td>A explorar após a 1.0</td></tr>
+</table>
+<p style="margin-top:40px;width:1500px">A captura muda em cada sistema. Identidade, túnel, rotas e regras usam o mesmo código em todos.</p>
+<aside>Este é o benefício da arquitetura: a captura fica atrás de uma interface. Incluir o macOS significa escrever uma nova forma de capturar conexões e manter todo o restante. Hoje o escopo é TCP sobre IPv4.</aside>
+</section>

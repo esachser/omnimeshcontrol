@@ -1,0 +1,13 @@
+<section id="request" lang="pt-BR" class="tint" data-transition="fade">
+<h2>A vida de uma chamada, de pedidos a cobrança</h2>
+<div class="grid3" style="row-gap:64px">
+<div class="cell"><h3>1. Capturar</h3><p class="muted">A aplicação abre uma conexão normal. O mesh a desvia para o proxy local.</p></div>
+<div class="cell"><h3>2. Identificar</h3><p class="muted">O proxy descobre qual processo fez a chamada e obtém o certificado desse serviço.</p></div>
+<div class="cell"><h3>3. Escolher</h3><p class="muted">Ele busca as cópias saudáveis da cobrança e escolhe uma, seguindo as regras de rota.</p></div>
+<div class="cell"><h3>4. Criptografar</h3><p class="muted">Ele abre um túnel em que os dois lados provam a sua identidade.</p></div>
+<div class="cell"><h3>5. Autorizar</h3><p class="muted">O proxy do outro lado verifica se pedidos pode fazer essa chamada.</p></div>
+<div class="cell"><h3>6. Entregar</h3><p class="muted">A cobrança recebe uma conexão normal. Os dois proxies registram o resultado.</p></div>
+</div>
+<p style="margin-top:64px">Nenhuma das aplicações sabe que os passos de 1 a 6 aconteceram.</p>
+<aside>Percorra este slide com calma, porque o restante da apresentação volta a ele. O passo 1 depende do sistema operacional, e é aí que os meshes mais diferem. O passo 5 acontece no lado que recebe de propósito: um servidor não deve confiar que quem chama verificou a própria permissão.</aside>
+</section>

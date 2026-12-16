@@ -1,0 +1,13 @@
+<section id="cost" class="dark" data-transition="fade">
+<h2>The price: a mesh is on the path of every call</h2>
+<p class="lead muted" style="width:1500px">Added latency with mTLS on, measured in one academic comparison</p>
+<div class="row" style="margin-top:56px;gap:40px">
+<div class="cell grow"><p style="font-size:96px;line-height:1.1;font-weight:600">166%</p><p class="muted">Istio with sidecars</p></div>
+<div class="cell grow"><p style="font-size:96px;line-height:1.1;font-weight:600">99%</p><p class="muted">Cilium</p></div>
+<div class="cell grow"><p style="font-size:96px;line-height:1.1;font-weight:600">33%</p><p class="muted">Linkerd</p></div>
+<div class="cell grow"><p class="mint" style="font-size:96px;line-height:1.1;font-weight:600">8%</p><p class="muted">Istio ambient</p></div>
+</div>
+<p style="margin-top:72px;width:1500px">Design changes the price a lot. There is also a cost in people: one more system to learn, update and watch at night.</p>
+<p class="source">Source: arXiv 2411.02267 (2024). Results depend on the test setup. Omnimesh will publish its own numbers in version 0.2.</p>
+<aside>Do not present these numbers as universal. They come from one study with one configuration, and they are percentages over a very fast baseline. The lesson is the spread between designs. Omnimesh uses the per-server model, and its own measurements are part of version 0.2.</aside>
+</section>

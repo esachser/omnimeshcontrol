@@ -1,0 +1,12 @@
+<section id="resilience" lang="pt-BR" data-transition="fade">
+<h2>Tráfego: falhas contidas, versões liberadas aos poucos</h2>
+<div class="grid2" style="row-gap:56px;gap:64px">
+<div class="cell"><h3>Novas tentativas e tempo limite</h3><p class="muted">Uma falha breve é repetida em outra cópia. Uma chamada longa demais termina e não trava quem chamou.</p></div>
+<div class="cell"><h3>Circuit breaker</h3><p class="muted">Após falhas repetidas, as chamadas param por um momento, para o serviço se recuperar.</p></div>
+<div class="cell"><h3>Liberação gradual</h3><p class="muted">Envie 5% das chamadas para a nova versão, observe os erros e então aumente ou volte atrás.</p></div>
+<div class="cell"><h3>Balanceamento de carga</h3><p class="muted">As chamadas vão para as cópias saudáveis e para as menos ocupadas.</p></div>
+</div>
+<p style="margin-top:56px">Um cuidado: repetir “cobrar o cartão” é perigoso. É preciso saber quais chamadas podem ser repetidas.</p>
+<p class="omni"><b>No Omnimesh:</b> balanceamento, novas tentativas e liberação gradual já estão no código. O circuit breaker está previsto para a 0.4.</p>
+<aside>Novas tentativas, ou retries, são o recurso que mais causa problemas quando mal configurado. Se três camadas tentarem três vezes cada uma, um clique do usuário pode virar vinte e sete chamadas. Um bom mesh limita o total com um orçamento de tentativas.</aside>
+</section>

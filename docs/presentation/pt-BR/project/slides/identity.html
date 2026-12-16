@@ -1,0 +1,20 @@
+<section id="identity" lang="pt-BR" data-transition="fade">
+<h2>Identidade: cada serviço prova quem é</h2>
+<div class="row" style="gap:96px">
+<div class="col grow">
+<p class="lead">Cada serviço recebe um certificado de curta duração com o seu nome. Em uma chamada, os dois lados mostram o seu. Isso é TLS mútuo, ou mTLS.</p>
+<ul>
+<li>Ninguém na rede consegue ler ou alterar o tráfego</li>
+<li>Um endereço IP roubado não dá acesso</li>
+<li>Os certificados se renovam sozinhos, e ninguém precisa lembrar a data</li>
+</ul>
+</div>
+<div class="panel" style="width:720px">
+<h3>Um nome que não depende do lugar</h3>
+<p class="mono teal">spiffe://company.com<br>/ns/shop/sa/orders</p>
+<p class="muted">SPIFFE é um padrão aberto para nomes de serviços. SPIRE é o software que verifica um processo e emite o seu certificado.</p>
+</div>
+</div>
+<p class="omni"><b>No Omnimesh:</b> o agente pede ao SPIRE o certificado do processo que fez a chamada e abre o túnel em nome dele.</p>
+<aside>A identidade é a base. Autorização, auditoria e até métricas úteis dependem de saber quem está chamando. O SPIFFE importa porque o mesmo nome funciona em um servidor Windows, em uma máquina virtual Linux e em um pod do Kubernetes.</aside>
+</section>

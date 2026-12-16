@@ -1,0 +1,13 @@
+<section id="authorization" class="tint" data-transition="fade">
+<h2>Authorization: rules about services, not addresses</h2>
+<table>
+<tr><th style="width:360px">Question</th><th style="width:600px">Firewall</th><th>Service mesh</th></tr>
+<tr><td><b>Who</b></td><td>10.2.0.0/16</td><td>The service “orders”</td></tr>
+<tr><td><b>May do what</b></td><td>Reach port 443</td><td>Read invoices, but not delete them</td></tr>
+<tr><td><b>When a server moves</b></td><td>Someone edits the rule</td><td>Nothing changes</td></tr>
+<tr><td><b>If there is no rule</b></td><td>Often open inside the network</td><td>Can be denied by default</td></tr>
+</table>
+<p class="lead" style="margin-top:56px;width:1300px">If one service is compromised, the attacker reaches only what that service was allowed to call.</p>
+<p class="omni"><b>In Omnimesh:</b> rules use the service, the port, the HTTP method and the path, with deny by default.</p>
+<aside>The two work together. The firewall still separates networks. The mesh adds a rule at the level at which people think: this service may do this to that one. This is the practical side of what is called zero trust.</aside>
+</section>

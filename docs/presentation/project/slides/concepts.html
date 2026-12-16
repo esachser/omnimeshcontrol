@@ -1,0 +1,14 @@
+<section id="concepts" data-transition="fade">
+<h2>Each concept, inside Omnimesh</h2>
+<table>
+<tr><th style="width:400px">Concept</th><th style="width:880px">In Omnimesh</th><th>Where it lives</th></tr>
+<tr><td><b>Discovery</b></td><td>Each service gets a mesh address and a DNS name</td><td>Control plane</td></tr>
+<tr><td><b>Capture</b></td><td>Kernel driver on Windows, nftables on Linux</td><td>Each server</td></tr>
+<tr><td><b>Identity and encryption</b></td><td>SPIFFE names, SPIRE certificates, mTLS tunnels</td><td>Agent and SPIRE</td></tr>
+<tr><td><b>Authorization</b></td><td>AuthorizationPolicy, with deny by default</td><td>Agent that receives</td></tr>
+<tr><td><b>Traffic</b></td><td>TrafficPolicy: balancing, retries, gradual release</td><td>Agent that calls</td></tr>
+<tr><td><b>Observability</b></td><td>OpenTelemetry and Prometheus</td><td>Both parts</td></tr>
+</table>
+<p class="omni">The control plane distributes the rules. The agents apply them, and keep working with the last ones they received.</p>
+<aside>This slide joins the two halves of the talk. Every concept from the first half has a concrete place in Omnimesh. AuthorizationPolicy and TrafficPolicy are the names of the YAML resources that an operator writes.</aside>
+</section>

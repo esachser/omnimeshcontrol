@@ -1,0 +1,17 @@
+<section id="calls" lang="pt-BR" data-transition="fade">
+<h2>De um programa para muitos serviços</h2>
+<div class="grid2" style="gap:96px">
+<div class="cell">
+<h3>Um programa</h3>
+<p>O módulo de pedidos chama o módulo de cobrança dentro do mesmo processo.</p>
+<p class="muted">A chamada é imediata, privada e sempre chega ao lugar certo. Se o programa está rodando, a cobrança está lá.</p>
+</div>
+<div class="cell">
+<h3 class="teal">Muitos serviços</h3>
+<p>O serviço de pedidos chama o serviço de cobrança pela rede.</p>
+<p class="muted">A chamada pode demorar, se perder, se repetir, ser lida por terceiros ou ir para o lugar errado. A cobrança pode ter mudado de servidor, estar sobrecarregada ou rodar em duas versões.</p>
+</div>
+</div>
+<p class="lead" style="margin-top:80px;width:1400px">Dividir o programa levou a complexidade para o espaço entre as partes. O service mesh cuida desse espaço.</p>
+<aside>Comece por algo que todos conhecem. Dentro de um programa, uma chamada de função simplesmente funciona. Quando ela passa pela rede, cada chamada precisa de respostas que o programa nunca teve de dar: onde está o outro lado, quem é ele, posso chamá-lo, e se ele não responder?</aside>
+</section>

@@ -1,0 +1,13 @@
+<section id="request" class="tint" data-transition="fade">
+<h2>The life of one call, from orders to billing</h2>
+<div class="grid3" style="row-gap:64px">
+<div class="cell"><h3>1. Capture</h3><p class="muted">The application opens a normal connection. The mesh diverts it to the local proxy.</p></div>
+<div class="cell"><h3>2. Identify</h3><p class="muted">The proxy finds out which process called, and gets the certificate of that service.</p></div>
+<div class="cell"><h3>3. Choose</h3><p class="muted">It looks up healthy copies of billing and picks one, following the routing rules.</p></div>
+<div class="cell"><h3>4. Encrypt</h3><p class="muted">It opens a tunnel in which both sides prove their identity.</p></div>
+<div class="cell"><h3>5. Authorize</h3><p class="muted">The proxy on the other side checks whether orders may make this call.</p></div>
+<div class="cell"><h3>6. Deliver</h3><p class="muted">Billing receives a normal connection. Both proxies record the result.</p></div>
+</div>
+<p style="margin-top:64px">Neither application knows that steps 1 to 6 took place.</p>
+<aside>Walk through this slowly, because the rest of the talk refers back to it. Step 1 depends on the operating system, and that is where meshes differ the most. Step 5 happens on the receiving side on purpose: a server should not trust the caller to have checked its own permission.</aside>
+</section>

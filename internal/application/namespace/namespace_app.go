@@ -2,39 +2,42 @@ package namespace
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"slices"
 
 	"github.com/esachser/omnimeshcontrol/internal/application/mapper"
 	"github.com/esachser/omnimeshcontrol/internal/application/telemetry"
 	"github.com/esachser/omnimeshcontrol/internal/domain"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
+	"github.com/esachser/omnimeshcontrol/internal/domain/service"
 	"github.com/esachser/omnimeshcontrol/internal/port/inbound"
 	"github.com/esachser/omnimeshcontrol/internal/port/outbound"
 )
 
 // NamespaceAppService implements the NamespaceManager inbound port.
 type NamespaceAppService struct {
-	resources   outbound.ResourceStore
-	defaultCIDR netip.Prefix
-	logger      *slog.Logger
-	metrics     outbound.MetricsRecorder
-	tracer      outbound.TraceExporter
+	resources outbound.ResourceStore
+	prefixes  *prefixRegistry
+	logger    *slog.Logger
+	metrics   outbound.MetricsRecorder
+	tracer    outbound.TraceExporter
 }
 
 // NewNamespaceAppService creates a new NamespaceAppService.
-// defaultCIDR is used when a namespace is created without an explicit CIDR.
-func NewNamespaceAppService(resources outbound.ResourceStore, defaultCIDR netip.Prefix, logger *slog.Logger) *NamespaceAppService {
+// blocks supplies the address block of a namespace created without an explicit CIDR.
+func NewNamespaceAppService(resources outbound.ResourceStore, blocks *service.BlockAllocator, logger *slog.Logger) *NamespaceAppService {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &NamespaceAppService{
-		resources:   resources,
-		defaultCIDR: defaultCIDR,
-		logger:      logger,
-		metrics:     telemetry.NoopMetricsRecorder{},
-		tracer:      telemetry.NoopTraceExporter{},
+		resources: resources,
+		prefixes:  &prefixRegistry{resources: resources, blocks: blocks},
+		logger:    logger,
+		metrics:   telemetry.NoopMetricsRecorder{},
+		tracer:    telemetry.NoopTraceExporter{},
 	}
 }
 
@@ -60,6 +63,7 @@ func (s *NamespaceAppService) Apply(ctx context.Context, namespace *model.Namesp
 	key := "core.omnimesh.io/v1/Namespace/" + namespace.Name
 
 	// Check if namespace already exists (for CIDR immutability).
+	var current []netip.Prefix
 	existingResource, err := s.resources.Get(ctx, key)
 	if err == nil {
 		// Namespace exists — enforce CIDR immutability.
@@ -76,16 +80,29 @@ func (s *NamespaceAppService) Apply(ctx context.Context, namespace *model.Namesp
 		if !namespace.CIDR.IsValid() {
 			namespace.CIDR = existing.CIDR
 		}
-	} else {
-		// New namespace — assign default CIDR if not specified.
-		if !namespace.CIDR.IsValid() {
-			namespace.CIDR = s.defaultCIDR
-		}
+		current = namespacePrefixes(existing)
+	} else if !errors.Is(err, domain.ErrResourceNotFound) {
+		err = fmt.Errorf("namespace apply: %w", err)
+		span.SetError(err)
+		return err
 	}
 
-	// Validate CIDR.
-	if !namespace.CIDR.IsValid() {
-		return fmt.Errorf("namespace apply %q: %w: CIDR is required", namespace.Name, domain.ErrInvalidCIDR)
+	// Reserve new prefixes before storing the namespace, so that a crash in between
+	// leaves an unused reservation and never an overlap.
+	wanted := namespacePrefixes(namespace)
+	if len(wanted) == 0 || !slices.Equal(wanted, current) {
+		added := slices.DeleteFunc(slices.Clone(wanted), func(p netip.Prefix) bool {
+			return slices.Contains(current, p)
+		})
+		cidr, err := s.prefixes.reserve(ctx, namespace.Name, wanted, added)
+		if err != nil {
+			err = fmt.Errorf("namespace apply %q: %w", namespace.Name, err)
+			span.SetError(err)
+			return err
+		}
+		if !namespace.CIDR.IsValid() {
+			namespace.CIDR = cidr
+		}
 	}
 
 	if _, err := s.resources.Put(ctx, key, mapper.NamespaceToResource(namespace)); err != nil {
@@ -158,6 +175,14 @@ func (s *NamespaceAppService) Delete(ctx context.Context, name string, force boo
 		err = fmt.Errorf("namespace delete: %w", err)
 		span.SetError(err)
 		return err
+	}
+
+	// A forced deletion can leave services that still hold addresses, so in that case
+	// the prefixes stay reserved until a namespace with the same name is deleted empty.
+	if !force {
+		if err := s.prefixes.release(ctx, name); err != nil {
+			s.logger.Warn("namespace deleted, but its address block stays reserved", "name", name, "error", err)
+		}
 	}
 
 	s.logger.Info("namespace deleted", "name", name, "force", force)

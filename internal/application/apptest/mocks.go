@@ -13,6 +13,16 @@ import (
 	"github.com/esachser/omnimeshcontrol/internal/port/outbound"
 )
 
+// NewBlockAllocator returns an allocator of /20 namespace blocks from meshCIDR.
+// It panics when meshCIDR cannot hold one, which is a mistake in the test.
+func NewBlockAllocator(meshCIDR netip.Prefix) *service.BlockAllocator {
+	blocks, err := service.NewBlockAllocator(meshCIDR, 20)
+	if err != nil {
+		panic(err)
+	}
+	return blocks
+}
+
 // --- Mock ResourceStore ---
 
 type MockResourceStore struct {
@@ -86,8 +96,12 @@ func (m *MockResourceStore) Watch(_ context.Context, _ string) (<-chan outbound.
 func (m *MockResourceStore) CompareAndPut(_ context.Context, key string, expectedRev int64, resource *model.Resource) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	existing, ok := m.Data[key]
-	if !ok || existing.Metadata.Revision != expectedRev {
+	// As in etcd, revision 0 means that the key must not exist yet.
+	var current int64
+	if existing, ok := m.Data[key]; ok {
+		current = existing.Metadata.Revision
+	}
+	if current != expectedRev {
 		return 0, domain.ErrRevisionConflict
 	}
 	m.rev++

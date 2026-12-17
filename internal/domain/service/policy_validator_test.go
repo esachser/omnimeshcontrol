@@ -47,6 +47,22 @@ func TestPolicyValidator_Validate(t *testing.T) {
 			wantErr:  false,
 		},
 		{
+			name: "old agent name for connection failure allowed on TCP",
+			policy: &model.TrafficPolicy{
+				Retry: &model.RetryPolicy{MaxRetries: 2, RetryOn: []string{"connect-failure"}},
+			},
+			protocol: model.ServiceProtocolTCP,
+			wantErr:  false,
+		},
+		{
+			name: "unknown retry condition rejected on HTTP",
+			policy: &model.TrafficPolicy{
+				Retry: &model.RetryPolicy{MaxRetries: 2, RetryOn: []string{"conection-failure"}},
+			},
+			protocol: model.ServiceProtocolHTTP,
+			wantErr:  true,
+		},
+		{
 			name: "5xx retry rejected on TCP",
 			policy: &model.TrafficPolicy{
 				Retry: &model.RetryPolicy{

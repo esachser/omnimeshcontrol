@@ -21,7 +21,7 @@ func newTestServiceApp(t *testing.T) (*ServiceAppService, *apptest.MockResourceS
 	state := apptest.NewMockStateStore()
 	dns := apptest.NewMockDNSManager()
 	identity := apptest.NewMockIdentityManager()
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 
 	svc := NewServiceAppService(ServiceAppServiceConfig{
 		Resources:  resources,
@@ -39,7 +39,7 @@ func TestServiceAppService_Apply(t *testing.T) {
 	ctx := context.Background()
 
 	// Create namespace first.
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 	if err := nsApp.Apply(ctx, &model.Namespace{Name: "production"}); err != nil {
 		t.Fatalf("namespace apply: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestServiceAppService_Apply_SelectorSets(t *testing.T) {
 	app, resources, _, _, identity := newTestServiceApp(t)
 	ctx := context.Background()
 
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 	if err := nsApp.Apply(ctx, &model.Namespace{Name: "production"}); err != nil {
 		t.Fatalf("namespace apply: %v", err)
 	}
@@ -133,7 +133,7 @@ func TestServiceAppService_Apply_InvalidSelectors(t *testing.T) {
 	app, resources, _, _, _ := newTestServiceApp(t)
 	ctx := context.Background()
 
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 	if err := nsApp.Apply(ctx, &model.Namespace{Name: "production"}); err != nil {
 		t.Fatalf("namespace apply: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestServiceAppService_Apply_IdempotentIP(t *testing.T) {
 	app, resources, _, _, _ := newTestServiceApp(t)
 	ctx := context.Background()
 
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 	nsApp.Apply(ctx, &model.Namespace{Name: "production"})
 
 	svc := &model.Service{
@@ -216,7 +216,7 @@ func TestServiceAppService_GetAndDelete(t *testing.T) {
 	app, resources, _, _, _ := newTestServiceApp(t)
 	ctx := context.Background()
 
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 	nsApp.Apply(ctx, &model.Namespace{Name: "production"})
 
 	svc := &model.Service{
@@ -250,7 +250,7 @@ func TestServiceAppService_List(t *testing.T) {
 	app, resources, _, _, _ := newTestServiceApp(t)
 	ctx := context.Background()
 
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 	nsApp.Apply(ctx, &model.Namespace{Name: "production"})
 
 	for _, name := range []string{"svc-a", "svc-b", "svc-c"} {
@@ -272,7 +272,7 @@ func TestServiceAppService_Apply_UpdateSelectors(t *testing.T) {
 	app, resources, _, _, identity := newTestServiceApp(t)
 	ctx := context.Background()
 
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 	if err := nsApp.Apply(ctx, &model.Namespace{Name: "production"}); err != nil {
 		t.Fatalf("namespace apply: %v", err)
 	}
@@ -322,7 +322,7 @@ func TestServiceAppService_Apply_CustomTrustDomain(t *testing.T) {
 	state := apptest.NewMockStateStore()
 	dns := apptest.NewMockDNSManager()
 	identity := apptest.NewMockIdentityManager()
-	nsApp := namespace.NewNamespaceAppService(resources, svcTestCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(svcTestCIDR), nil)
 
 	ctx := context.Background()
 	if err := nsApp.Apply(ctx, &model.Namespace{Name: "production"}); err != nil {

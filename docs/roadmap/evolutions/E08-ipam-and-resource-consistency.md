@@ -12,7 +12,7 @@ A namespace without a CIDR receives the default `100.64.0.0/10`. The address cou
 
 Explicit CIDRs that overlap between namespaces are also accepted, with the same effect.
 
-**Until this is fixed, give every namespace its own CIDR that does not overlap any other.**
+**Fixed by E08-2:** each namespace without a CIDR now receives its own block (a /20 by default), and overlaps are rejected. Namespaces created before the fix keep their CIDR, so existing duplicates remain until they are recreated (E08-4).
 
 ## Other findings
 
@@ -33,8 +33,8 @@ Split the mesh CIDR into blocks, for example one /20 per namespace, assigned aut
 
 ## Tasks
 
-- [ ] E08-1 Test that reproduces the duplicate address
-- [ ] E08-2 Automatic, non-overlapping block per namespace; reject overlaps
+- [x] E08-1 Test that reproduces the duplicate address
+- [x] E08-2 Automatic, non-overlapping block per namespace; reject overlaps
 - [ ] E08-3 Global uniqueness through a reverse key, in one transaction
 - [ ] E08-4 A check that finds existing duplicates, and a migration guide
 - [ ] E08-5 Waiting period for released addresses

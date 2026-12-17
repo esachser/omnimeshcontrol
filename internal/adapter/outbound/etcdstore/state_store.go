@@ -199,6 +199,12 @@ func (s *EtcdStateStore) allocateFromCounter(ctx context.Context, nsNextKey stri
 			currentRev = resp.Kvs[0].ModRevision
 		}
 
+		// A namespace recreated with another CIDR still has its old counter. Outside
+		// the CIDR, only the address right after the last one means it is full.
+		if prev := nextAddr.Prev(); !cidr.Contains(nextAddr) && !cidr.Contains(prev) {
+			nextAddr = cidr.Addr().Next()
+		}
+
 		if !cidr.Contains(nextAddr) {
 			return netip.Addr{}, fmt.Errorf("state store: %w", domain.ErrIPExhausted)
 		}

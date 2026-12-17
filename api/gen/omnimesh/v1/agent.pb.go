@@ -125,6 +125,58 @@ func (ScopeUpdateType) EnumDescriptor() ([]byte, []int) {
 	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{1}
 }
 
+// RetryCondition is a kind of failure that a retry policy can cover.
+type RetryCondition int32
+
+const (
+	RetryCondition_RETRY_CONDITION_UNSPECIFIED RetryCondition = 0
+	// The connection to the endpoint was refused, timed out or was reset before a response.
+	RetryCondition_RETRY_CONDITION_CONNECTION_FAILURE RetryCondition = 1
+	// The endpoint answered with an HTTP status from 500 to 599.
+	RetryCondition_RETRY_CONDITION_HTTP_5XX RetryCondition = 2
+)
+
+// Enum value maps for RetryCondition.
+var (
+	RetryCondition_name = map[int32]string{
+		0: "RETRY_CONDITION_UNSPECIFIED",
+		1: "RETRY_CONDITION_CONNECTION_FAILURE",
+		2: "RETRY_CONDITION_HTTP_5XX",
+	}
+	RetryCondition_value = map[string]int32{
+		"RETRY_CONDITION_UNSPECIFIED":        0,
+		"RETRY_CONDITION_CONNECTION_FAILURE": 1,
+		"RETRY_CONDITION_HTTP_5XX":           2,
+	}
+)
+
+func (x RetryCondition) Enum() *RetryCondition {
+	p := new(RetryCondition)
+	*p = x
+	return p
+}
+
+func (x RetryCondition) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RetryCondition) Descriptor() protoreflect.EnumDescriptor {
+	return file_omnimesh_v1_agent_proto_enumTypes[2].Descriptor()
+}
+
+func (RetryCondition) Type() protoreflect.EnumType {
+	return &file_omnimesh_v1_agent_proto_enumTypes[2]
+}
+
+func (x RetryCondition) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RetryCondition.Descriptor instead.
+func (RetryCondition) EnumDescriptor() ([]byte, []int) {
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
 type RateLimitAction int32
 
 const (
@@ -158,11 +210,11 @@ func (x RateLimitAction) String() string {
 }
 
 func (RateLimitAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_omnimesh_v1_agent_proto_enumTypes[2].Descriptor()
+	return file_omnimesh_v1_agent_proto_enumTypes[3].Descriptor()
 }
 
 func (RateLimitAction) Type() protoreflect.EnumType {
-	return &file_omnimesh_v1_agent_proto_enumTypes[2]
+	return &file_omnimesh_v1_agent_proto_enumTypes[3]
 }
 
 func (x RateLimitAction) Number() protoreflect.EnumNumber {
@@ -171,7 +223,7 @@ func (x RateLimitAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RateLimitAction.Descriptor instead.
 func (RateLimitAction) EnumDescriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{3}
 }
 
 type LoadBalancerAlgorithm int32
@@ -210,11 +262,11 @@ func (x LoadBalancerAlgorithm) String() string {
 }
 
 func (LoadBalancerAlgorithm) Descriptor() protoreflect.EnumDescriptor {
-	return file_omnimesh_v1_agent_proto_enumTypes[3].Descriptor()
+	return file_omnimesh_v1_agent_proto_enumTypes[4].Descriptor()
 }
 
 func (LoadBalancerAlgorithm) Type() protoreflect.EnumType {
-	return &file_omnimesh_v1_agent_proto_enumTypes[3]
+	return &file_omnimesh_v1_agent_proto_enumTypes[4]
 }
 
 func (x LoadBalancerAlgorithm) Number() protoreflect.EnumNumber {
@@ -223,7 +275,7 @@ func (x LoadBalancerAlgorithm) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LoadBalancerAlgorithm.Descriptor instead.
 func (LoadBalancerAlgorithm) EnumDescriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{4}
 }
 
 type AgentStreamRequest struct {
@@ -1389,13 +1441,16 @@ func (x *TrafficPolicyInfo) GetRoutes() []*TrafficRouteInfo {
 type RetryPolicyInfo struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	MaxRetries int32                  `protobuf:"varint,1,opt,name=max_retries,json=maxRetries,proto3" json:"max_retries,omitempty"`
-	RetryOn    []string               `protobuf:"bytes,2,rep,name=retry_on,json=retryOn,proto3" json:"retry_on,omitempty"`
+	// retry_on repeats retry_conditions as text, for agents that do not know the enum.
+	RetryOn []string `protobuf:"bytes,2,rep,name=retry_on,json=retryOn,proto3" json:"retry_on,omitempty"`
 	// backoff_base_ms is the initial backoff duration in milliseconds.
 	BackoffBaseMs int64 `protobuf:"varint,3,opt,name=backoff_base_ms,json=backoffBaseMs,proto3" json:"backoff_base_ms,omitempty"`
 	// backoff_max_ms is the maximum backoff duration in milliseconds.
-	BackoffMaxMs  int64 `protobuf:"varint,4,opt,name=backoff_max_ms,json=backoffMaxMs,proto3" json:"backoff_max_ms,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BackoffMaxMs int64 `protobuf:"varint,4,opt,name=backoff_max_ms,json=backoffMaxMs,proto3" json:"backoff_max_ms,omitempty"`
+	// retry_conditions lists the failures to retry. Agents use it instead of retry_on when set.
+	RetryConditions []RetryCondition `protobuf:"varint,5,rep,packed,name=retry_conditions,json=retryConditions,proto3,enum=omnimesh.v1.RetryCondition" json:"retry_conditions,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RetryPolicyInfo) Reset() {
@@ -1454,6 +1509,13 @@ func (x *RetryPolicyInfo) GetBackoffMaxMs() int64 {
 		return x.BackoffMaxMs
 	}
 	return 0
+}
+
+func (x *RetryPolicyInfo) GetRetryConditions() []RetryCondition {
+	if x != nil {
+		return x.RetryConditions
+	}
+	return nil
 }
 
 type CircuitBreakerPolicyInfo struct {
@@ -2367,13 +2429,14 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\rload_balancer\x18\b \x01(\v2#.omnimesh.v1.LoadBalancerPolicyInfoR\floadBalancer\x12T\n" +
 	"\x11outlier_detection\x18\t \x01(\v2'.omnimesh.v1.OutlierDetectionPolicyInfoR\x10outlierDetection\x125\n" +
 	"\x06routes\x18\n" +
-	" \x03(\v2\x1d.omnimesh.v1.TrafficRouteInfoR\x06routes\"\x9b\x01\n" +
+	" \x03(\v2\x1d.omnimesh.v1.TrafficRouteInfoR\x06routes\"\xe3\x01\n" +
 	"\x0fRetryPolicyInfo\x12\x1f\n" +
 	"\vmax_retries\x18\x01 \x01(\x05R\n" +
 	"maxRetries\x12\x19\n" +
 	"\bretry_on\x18\x02 \x03(\tR\aretryOn\x12&\n" +
 	"\x0fbackoff_base_ms\x18\x03 \x01(\x03R\rbackoffBaseMs\x12$\n" +
-	"\x0ebackoff_max_ms\x18\x04 \x01(\x03R\fbackoffMaxMs\"\xa0\x01\n" +
+	"\x0ebackoff_max_ms\x18\x04 \x01(\x03R\fbackoffMaxMs\x12F\n" +
+	"\x10retry_conditions\x18\x05 \x03(\x0e2\x1b.omnimesh.v1.RetryConditionR\x0fretryConditions\"\xa0\x01\n" +
 	"\x18CircuitBreakerPolicyInfo\x12+\n" +
 	"\x11failure_threshold\x18\x01 \x01(\x05R\x10failureThreshold\x12*\n" +
 	"\x11failure_window_ms\x18\x02 \x01(\x03R\x0ffailureWindowMs\x12+\n" +
@@ -2454,7 +2517,11 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\x1dSCOPE_UPDATE_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SCOPE_UPDATE_TYPE_ADD\x10\x01\x12\x1c\n" +
 	"\x18SCOPE_UPDATE_TYPE_MODIFY\x10\x02\x12\x1c\n" +
-	"\x18SCOPE_UPDATE_TYPE_REMOVE\x10\x03*o\n" +
+	"\x18SCOPE_UPDATE_TYPE_REMOVE\x10\x03*w\n" +
+	"\x0eRetryCondition\x12\x1f\n" +
+	"\x1bRETRY_CONDITION_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"RETRY_CONDITION_CONNECTION_FAILURE\x10\x01\x12\x1c\n" +
+	"\x18RETRY_CONDITION_HTTP_5XX\x10\x02*o\n" +
 	"\x0fRateLimitAction\x12!\n" +
 	"\x1dRATE_LIMIT_ACTION_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18RATE_LIMIT_ACTION_REJECT\x10\x01\x12\x1b\n" +
@@ -2479,104 +2546,106 @@ func file_omnimesh_v1_agent_proto_rawDescGZIP() []byte {
 	return file_omnimesh_v1_agent_proto_rawDescData
 }
 
-var file_omnimesh_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_omnimesh_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_omnimesh_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_omnimesh_v1_agent_proto_goTypes = []any{
 	(EndpointHealthStatus)(0),           // 0: omnimesh.v1.EndpointHealthStatus
 	(ScopeUpdateType)(0),                // 1: omnimesh.v1.ScopeUpdateType
-	(RateLimitAction)(0),                // 2: omnimesh.v1.RateLimitAction
-	(LoadBalancerAlgorithm)(0),          // 3: omnimesh.v1.LoadBalancerAlgorithm
-	(*AgentStreamRequest)(nil),          // 4: omnimesh.v1.AgentStreamRequest
-	(*RegisterNodeRequest)(nil),         // 5: omnimesh.v1.RegisterNodeRequest
-	(*HealthReport)(nil),                // 6: omnimesh.v1.HealthReport
-	(*UpdateNodeServicesRequest)(nil),   // 7: omnimesh.v1.UpdateNodeServicesRequest
-	(*DrainNodeRequest)(nil),            // 8: omnimesh.v1.DrainNodeRequest
-	(*NodeServiceInfo)(nil),             // 9: omnimesh.v1.NodeServiceInfo
-	(*AgentStreamResponse)(nil),         // 10: omnimesh.v1.AgentStreamResponse
-	(*ScopeSnapshot)(nil),               // 11: omnimesh.v1.ScopeSnapshot
-	(*ScopeUpdate)(nil),                 // 12: omnimesh.v1.ScopeUpdate
-	(*NamespaceInfo)(nil),               // 13: omnimesh.v1.NamespaceInfo
-	(*SelectorSet)(nil),                 // 14: omnimesh.v1.SelectorSet
-	(*ServiceInfo)(nil),                 // 15: omnimesh.v1.ServiceInfo
-	(*RouteInfo)(nil),                   // 16: omnimesh.v1.RouteInfo
-	(*NodeEndpointInfo)(nil),            // 17: omnimesh.v1.NodeEndpointInfo
-	(*TrafficPolicyInfo)(nil),           // 18: omnimesh.v1.TrafficPolicyInfo
-	(*RetryPolicyInfo)(nil),             // 19: omnimesh.v1.RetryPolicyInfo
-	(*CircuitBreakerPolicyInfo)(nil),    // 20: omnimesh.v1.CircuitBreakerPolicyInfo
-	(*RateLimitPolicyInfo)(nil),         // 21: omnimesh.v1.RateLimitPolicyInfo
-	(*LoadBalancerPolicyInfo)(nil),      // 22: omnimesh.v1.LoadBalancerPolicyInfo
-	(*OutlierDetectionPolicyInfo)(nil),  // 23: omnimesh.v1.OutlierDetectionPolicyInfo
-	(*TrafficRouteDestinationInfo)(nil), // 24: omnimesh.v1.TrafficRouteDestinationInfo
-	(*TrafficRouteInfo)(nil),            // 25: omnimesh.v1.TrafficRouteInfo
-	(*AuthzPolicyInfo)(nil),             // 26: omnimesh.v1.AuthzPolicyInfo
-	(*SelectorInfo)(nil),                // 27: omnimesh.v1.SelectorInfo
-	(*AuthzRuleInfo)(nil),               // 28: omnimesh.v1.AuthzRuleInfo
-	(*HttpAuthzRuleInfo)(nil),           // 29: omnimesh.v1.HttpAuthzRuleInfo
-	(*GrpcAuthzRuleInfo)(nil),           // 30: omnimesh.v1.GrpcAuthzRuleInfo
-	(*EndpointHealthInfo)(nil),          // 31: omnimesh.v1.EndpointHealthInfo
-	nil,                                 // 32: omnimesh.v1.RegisterNodeRequest.LabelsEntry
-	nil,                                 // 33: omnimesh.v1.NodeServiceInfo.LabelsEntry
-	nil,                                 // 34: omnimesh.v1.NamespaceInfo.LabelsEntry
-	nil,                                 // 35: omnimesh.v1.NodeEndpointInfo.LabelsEntry
-	nil,                                 // 36: omnimesh.v1.TrafficRouteDestinationInfo.LabelsEntry
-	nil,                                 // 37: omnimesh.v1.SelectorInfo.LabelsEntry
-	nil,                                 // 38: omnimesh.v1.HttpAuthzRuleInfo.HeadersEntry
+	(RetryCondition)(0),                 // 2: omnimesh.v1.RetryCondition
+	(RateLimitAction)(0),                // 3: omnimesh.v1.RateLimitAction
+	(LoadBalancerAlgorithm)(0),          // 4: omnimesh.v1.LoadBalancerAlgorithm
+	(*AgentStreamRequest)(nil),          // 5: omnimesh.v1.AgentStreamRequest
+	(*RegisterNodeRequest)(nil),         // 6: omnimesh.v1.RegisterNodeRequest
+	(*HealthReport)(nil),                // 7: omnimesh.v1.HealthReport
+	(*UpdateNodeServicesRequest)(nil),   // 8: omnimesh.v1.UpdateNodeServicesRequest
+	(*DrainNodeRequest)(nil),            // 9: omnimesh.v1.DrainNodeRequest
+	(*NodeServiceInfo)(nil),             // 10: omnimesh.v1.NodeServiceInfo
+	(*AgentStreamResponse)(nil),         // 11: omnimesh.v1.AgentStreamResponse
+	(*ScopeSnapshot)(nil),               // 12: omnimesh.v1.ScopeSnapshot
+	(*ScopeUpdate)(nil),                 // 13: omnimesh.v1.ScopeUpdate
+	(*NamespaceInfo)(nil),               // 14: omnimesh.v1.NamespaceInfo
+	(*SelectorSet)(nil),                 // 15: omnimesh.v1.SelectorSet
+	(*ServiceInfo)(nil),                 // 16: omnimesh.v1.ServiceInfo
+	(*RouteInfo)(nil),                   // 17: omnimesh.v1.RouteInfo
+	(*NodeEndpointInfo)(nil),            // 18: omnimesh.v1.NodeEndpointInfo
+	(*TrafficPolicyInfo)(nil),           // 19: omnimesh.v1.TrafficPolicyInfo
+	(*RetryPolicyInfo)(nil),             // 20: omnimesh.v1.RetryPolicyInfo
+	(*CircuitBreakerPolicyInfo)(nil),    // 21: omnimesh.v1.CircuitBreakerPolicyInfo
+	(*RateLimitPolicyInfo)(nil),         // 22: omnimesh.v1.RateLimitPolicyInfo
+	(*LoadBalancerPolicyInfo)(nil),      // 23: omnimesh.v1.LoadBalancerPolicyInfo
+	(*OutlierDetectionPolicyInfo)(nil),  // 24: omnimesh.v1.OutlierDetectionPolicyInfo
+	(*TrafficRouteDestinationInfo)(nil), // 25: omnimesh.v1.TrafficRouteDestinationInfo
+	(*TrafficRouteInfo)(nil),            // 26: omnimesh.v1.TrafficRouteInfo
+	(*AuthzPolicyInfo)(nil),             // 27: omnimesh.v1.AuthzPolicyInfo
+	(*SelectorInfo)(nil),                // 28: omnimesh.v1.SelectorInfo
+	(*AuthzRuleInfo)(nil),               // 29: omnimesh.v1.AuthzRuleInfo
+	(*HttpAuthzRuleInfo)(nil),           // 30: omnimesh.v1.HttpAuthzRuleInfo
+	(*GrpcAuthzRuleInfo)(nil),           // 31: omnimesh.v1.GrpcAuthzRuleInfo
+	(*EndpointHealthInfo)(nil),          // 32: omnimesh.v1.EndpointHealthInfo
+	nil,                                 // 33: omnimesh.v1.RegisterNodeRequest.LabelsEntry
+	nil,                                 // 34: omnimesh.v1.NodeServiceInfo.LabelsEntry
+	nil,                                 // 35: omnimesh.v1.NamespaceInfo.LabelsEntry
+	nil,                                 // 36: omnimesh.v1.NodeEndpointInfo.LabelsEntry
+	nil,                                 // 37: omnimesh.v1.TrafficRouteDestinationInfo.LabelsEntry
+	nil,                                 // 38: omnimesh.v1.SelectorInfo.LabelsEntry
+	nil,                                 // 39: omnimesh.v1.HttpAuthzRuleInfo.HeadersEntry
 }
 var file_omnimesh_v1_agent_proto_depIdxs = []int32{
-	5,  // 0: omnimesh.v1.AgentStreamRequest.register_node:type_name -> omnimesh.v1.RegisterNodeRequest
-	6,  // 1: omnimesh.v1.AgentStreamRequest.health_report:type_name -> omnimesh.v1.HealthReport
-	7,  // 2: omnimesh.v1.AgentStreamRequest.update_node_services:type_name -> omnimesh.v1.UpdateNodeServicesRequest
-	8,  // 3: omnimesh.v1.AgentStreamRequest.drain_node:type_name -> omnimesh.v1.DrainNodeRequest
-	32, // 4: omnimesh.v1.RegisterNodeRequest.labels:type_name -> omnimesh.v1.RegisterNodeRequest.LabelsEntry
-	9,  // 5: omnimesh.v1.RegisterNodeRequest.services:type_name -> omnimesh.v1.NodeServiceInfo
+	6,  // 0: omnimesh.v1.AgentStreamRequest.register_node:type_name -> omnimesh.v1.RegisterNodeRequest
+	7,  // 1: omnimesh.v1.AgentStreamRequest.health_report:type_name -> omnimesh.v1.HealthReport
+	8,  // 2: omnimesh.v1.AgentStreamRequest.update_node_services:type_name -> omnimesh.v1.UpdateNodeServicesRequest
+	9,  // 3: omnimesh.v1.AgentStreamRequest.drain_node:type_name -> omnimesh.v1.DrainNodeRequest
+	33, // 4: omnimesh.v1.RegisterNodeRequest.labels:type_name -> omnimesh.v1.RegisterNodeRequest.LabelsEntry
+	10, // 5: omnimesh.v1.RegisterNodeRequest.services:type_name -> omnimesh.v1.NodeServiceInfo
 	0,  // 6: omnimesh.v1.HealthReport.status:type_name -> omnimesh.v1.EndpointHealthStatus
-	9,  // 7: omnimesh.v1.UpdateNodeServicesRequest.added_services:type_name -> omnimesh.v1.NodeServiceInfo
-	9,  // 8: omnimesh.v1.UpdateNodeServicesRequest.removed_services:type_name -> omnimesh.v1.NodeServiceInfo
-	33, // 9: omnimesh.v1.NodeServiceInfo.labels:type_name -> omnimesh.v1.NodeServiceInfo.LabelsEntry
-	11, // 10: omnimesh.v1.AgentStreamResponse.scope_snapshot:type_name -> omnimesh.v1.ScopeSnapshot
-	12, // 11: omnimesh.v1.AgentStreamResponse.scope_update:type_name -> omnimesh.v1.ScopeUpdate
-	15, // 12: omnimesh.v1.ScopeSnapshot.services:type_name -> omnimesh.v1.ServiceInfo
-	16, // 13: omnimesh.v1.ScopeSnapshot.routes:type_name -> omnimesh.v1.RouteInfo
-	18, // 14: omnimesh.v1.ScopeSnapshot.traffic_policies:type_name -> omnimesh.v1.TrafficPolicyInfo
-	26, // 15: omnimesh.v1.ScopeSnapshot.authz_policies:type_name -> omnimesh.v1.AuthzPolicyInfo
-	31, // 16: omnimesh.v1.ScopeSnapshot.endpoint_health:type_name -> omnimesh.v1.EndpointHealthInfo
-	13, // 17: omnimesh.v1.ScopeSnapshot.namespaces:type_name -> omnimesh.v1.NamespaceInfo
+	10, // 7: omnimesh.v1.UpdateNodeServicesRequest.added_services:type_name -> omnimesh.v1.NodeServiceInfo
+	10, // 8: omnimesh.v1.UpdateNodeServicesRequest.removed_services:type_name -> omnimesh.v1.NodeServiceInfo
+	34, // 9: omnimesh.v1.NodeServiceInfo.labels:type_name -> omnimesh.v1.NodeServiceInfo.LabelsEntry
+	12, // 10: omnimesh.v1.AgentStreamResponse.scope_snapshot:type_name -> omnimesh.v1.ScopeSnapshot
+	13, // 11: omnimesh.v1.AgentStreamResponse.scope_update:type_name -> omnimesh.v1.ScopeUpdate
+	16, // 12: omnimesh.v1.ScopeSnapshot.services:type_name -> omnimesh.v1.ServiceInfo
+	17, // 13: omnimesh.v1.ScopeSnapshot.routes:type_name -> omnimesh.v1.RouteInfo
+	19, // 14: omnimesh.v1.ScopeSnapshot.traffic_policies:type_name -> omnimesh.v1.TrafficPolicyInfo
+	27, // 15: omnimesh.v1.ScopeSnapshot.authz_policies:type_name -> omnimesh.v1.AuthzPolicyInfo
+	32, // 16: omnimesh.v1.ScopeSnapshot.endpoint_health:type_name -> omnimesh.v1.EndpointHealthInfo
+	14, // 17: omnimesh.v1.ScopeSnapshot.namespaces:type_name -> omnimesh.v1.NamespaceInfo
 	1,  // 18: omnimesh.v1.ScopeUpdate.type:type_name -> omnimesh.v1.ScopeUpdateType
-	15, // 19: omnimesh.v1.ScopeUpdate.services:type_name -> omnimesh.v1.ServiceInfo
-	16, // 20: omnimesh.v1.ScopeUpdate.routes:type_name -> omnimesh.v1.RouteInfo
-	18, // 21: omnimesh.v1.ScopeUpdate.traffic_policies:type_name -> omnimesh.v1.TrafficPolicyInfo
-	31, // 22: omnimesh.v1.ScopeUpdate.endpoint_health:type_name -> omnimesh.v1.EndpointHealthInfo
-	26, // 23: omnimesh.v1.ScopeUpdate.authz_policies:type_name -> omnimesh.v1.AuthzPolicyInfo
-	13, // 24: omnimesh.v1.ScopeUpdate.namespaces:type_name -> omnimesh.v1.NamespaceInfo
-	34, // 25: omnimesh.v1.NamespaceInfo.labels:type_name -> omnimesh.v1.NamespaceInfo.LabelsEntry
-	14, // 26: omnimesh.v1.ServiceInfo.selector_sets:type_name -> omnimesh.v1.SelectorSet
-	17, // 27: omnimesh.v1.RouteInfo.target_nodes:type_name -> omnimesh.v1.NodeEndpointInfo
-	35, // 28: omnimesh.v1.NodeEndpointInfo.labels:type_name -> omnimesh.v1.NodeEndpointInfo.LabelsEntry
-	19, // 29: omnimesh.v1.TrafficPolicyInfo.retry:type_name -> omnimesh.v1.RetryPolicyInfo
-	20, // 30: omnimesh.v1.TrafficPolicyInfo.circuit_breaker:type_name -> omnimesh.v1.CircuitBreakerPolicyInfo
-	21, // 31: omnimesh.v1.TrafficPolicyInfo.rate_limiter:type_name -> omnimesh.v1.RateLimitPolicyInfo
-	22, // 32: omnimesh.v1.TrafficPolicyInfo.load_balancer:type_name -> omnimesh.v1.LoadBalancerPolicyInfo
-	23, // 33: omnimesh.v1.TrafficPolicyInfo.outlier_detection:type_name -> omnimesh.v1.OutlierDetectionPolicyInfo
-	25, // 34: omnimesh.v1.TrafficPolicyInfo.routes:type_name -> omnimesh.v1.TrafficRouteInfo
-	2,  // 35: omnimesh.v1.RateLimitPolicyInfo.limit_exceeded_action:type_name -> omnimesh.v1.RateLimitAction
-	3,  // 36: omnimesh.v1.LoadBalancerPolicyInfo.algorithm:type_name -> omnimesh.v1.LoadBalancerAlgorithm
-	36, // 37: omnimesh.v1.TrafficRouteDestinationInfo.labels:type_name -> omnimesh.v1.TrafficRouteDestinationInfo.LabelsEntry
-	24, // 38: omnimesh.v1.TrafficRouteInfo.destination:type_name -> omnimesh.v1.TrafficRouteDestinationInfo
-	27, // 39: omnimesh.v1.AuthzPolicyInfo.source:type_name -> omnimesh.v1.SelectorInfo
-	27, // 40: omnimesh.v1.AuthzPolicyInfo.destination:type_name -> omnimesh.v1.SelectorInfo
-	28, // 41: omnimesh.v1.AuthzPolicyInfo.rules:type_name -> omnimesh.v1.AuthzRuleInfo
-	37, // 42: omnimesh.v1.SelectorInfo.labels:type_name -> omnimesh.v1.SelectorInfo.LabelsEntry
-	29, // 43: omnimesh.v1.AuthzRuleInfo.http:type_name -> omnimesh.v1.HttpAuthzRuleInfo
-	30, // 44: omnimesh.v1.AuthzRuleInfo.grpc:type_name -> omnimesh.v1.GrpcAuthzRuleInfo
-	38, // 45: omnimesh.v1.HttpAuthzRuleInfo.headers:type_name -> omnimesh.v1.HttpAuthzRuleInfo.HeadersEntry
-	0,  // 46: omnimesh.v1.EndpointHealthInfo.status:type_name -> omnimesh.v1.EndpointHealthStatus
-	4,  // 47: omnimesh.v1.AgentService.AgentStream:input_type -> omnimesh.v1.AgentStreamRequest
-	10, // 48: omnimesh.v1.AgentService.AgentStream:output_type -> omnimesh.v1.AgentStreamResponse
-	48, // [48:49] is the sub-list for method output_type
-	47, // [47:48] is the sub-list for method input_type
-	47, // [47:47] is the sub-list for extension type_name
-	47, // [47:47] is the sub-list for extension extendee
-	0,  // [0:47] is the sub-list for field type_name
+	16, // 19: omnimesh.v1.ScopeUpdate.services:type_name -> omnimesh.v1.ServiceInfo
+	17, // 20: omnimesh.v1.ScopeUpdate.routes:type_name -> omnimesh.v1.RouteInfo
+	19, // 21: omnimesh.v1.ScopeUpdate.traffic_policies:type_name -> omnimesh.v1.TrafficPolicyInfo
+	32, // 22: omnimesh.v1.ScopeUpdate.endpoint_health:type_name -> omnimesh.v1.EndpointHealthInfo
+	27, // 23: omnimesh.v1.ScopeUpdate.authz_policies:type_name -> omnimesh.v1.AuthzPolicyInfo
+	14, // 24: omnimesh.v1.ScopeUpdate.namespaces:type_name -> omnimesh.v1.NamespaceInfo
+	35, // 25: omnimesh.v1.NamespaceInfo.labels:type_name -> omnimesh.v1.NamespaceInfo.LabelsEntry
+	15, // 26: omnimesh.v1.ServiceInfo.selector_sets:type_name -> omnimesh.v1.SelectorSet
+	18, // 27: omnimesh.v1.RouteInfo.target_nodes:type_name -> omnimesh.v1.NodeEndpointInfo
+	36, // 28: omnimesh.v1.NodeEndpointInfo.labels:type_name -> omnimesh.v1.NodeEndpointInfo.LabelsEntry
+	20, // 29: omnimesh.v1.TrafficPolicyInfo.retry:type_name -> omnimesh.v1.RetryPolicyInfo
+	21, // 30: omnimesh.v1.TrafficPolicyInfo.circuit_breaker:type_name -> omnimesh.v1.CircuitBreakerPolicyInfo
+	22, // 31: omnimesh.v1.TrafficPolicyInfo.rate_limiter:type_name -> omnimesh.v1.RateLimitPolicyInfo
+	23, // 32: omnimesh.v1.TrafficPolicyInfo.load_balancer:type_name -> omnimesh.v1.LoadBalancerPolicyInfo
+	24, // 33: omnimesh.v1.TrafficPolicyInfo.outlier_detection:type_name -> omnimesh.v1.OutlierDetectionPolicyInfo
+	26, // 34: omnimesh.v1.TrafficPolicyInfo.routes:type_name -> omnimesh.v1.TrafficRouteInfo
+	2,  // 35: omnimesh.v1.RetryPolicyInfo.retry_conditions:type_name -> omnimesh.v1.RetryCondition
+	3,  // 36: omnimesh.v1.RateLimitPolicyInfo.limit_exceeded_action:type_name -> omnimesh.v1.RateLimitAction
+	4,  // 37: omnimesh.v1.LoadBalancerPolicyInfo.algorithm:type_name -> omnimesh.v1.LoadBalancerAlgorithm
+	37, // 38: omnimesh.v1.TrafficRouteDestinationInfo.labels:type_name -> omnimesh.v1.TrafficRouteDestinationInfo.LabelsEntry
+	25, // 39: omnimesh.v1.TrafficRouteInfo.destination:type_name -> omnimesh.v1.TrafficRouteDestinationInfo
+	28, // 40: omnimesh.v1.AuthzPolicyInfo.source:type_name -> omnimesh.v1.SelectorInfo
+	28, // 41: omnimesh.v1.AuthzPolicyInfo.destination:type_name -> omnimesh.v1.SelectorInfo
+	29, // 42: omnimesh.v1.AuthzPolicyInfo.rules:type_name -> omnimesh.v1.AuthzRuleInfo
+	38, // 43: omnimesh.v1.SelectorInfo.labels:type_name -> omnimesh.v1.SelectorInfo.LabelsEntry
+	30, // 44: omnimesh.v1.AuthzRuleInfo.http:type_name -> omnimesh.v1.HttpAuthzRuleInfo
+	31, // 45: omnimesh.v1.AuthzRuleInfo.grpc:type_name -> omnimesh.v1.GrpcAuthzRuleInfo
+	39, // 46: omnimesh.v1.HttpAuthzRuleInfo.headers:type_name -> omnimesh.v1.HttpAuthzRuleInfo.HeadersEntry
+	0,  // 47: omnimesh.v1.EndpointHealthInfo.status:type_name -> omnimesh.v1.EndpointHealthStatus
+	5,  // 48: omnimesh.v1.AgentService.AgentStream:input_type -> omnimesh.v1.AgentStreamRequest
+	11, // 49: omnimesh.v1.AgentService.AgentStream:output_type -> omnimesh.v1.AgentStreamResponse
+	49, // [49:50] is the sub-list for method output_type
+	48, // [48:49] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_omnimesh_v1_agent_proto_init() }
@@ -2599,7 +2668,7 @@ func file_omnimesh_v1_agent_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_omnimesh_v1_agent_proto_rawDesc), len(file_omnimesh_v1_agent_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,

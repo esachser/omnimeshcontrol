@@ -41,6 +41,10 @@ var (
 	ErrIPConflict = errors.New("mesh IP address conflict")
 	// ErrInvalidCIDR indicates an invalid or missing CIDR prefix.
 	ErrInvalidCIDR = errors.New("invalid CIDR prefix")
+	// ErrCIDROverlap indicates a CIDR overlaps one that belongs to another namespace.
+	ErrCIDROverlap = errors.New("CIDR overlaps another namespace")
+	// ErrCIDRExhausted indicates the mesh CIDR has no free block for another namespace.
+	ErrCIDRExhausted = errors.New("mesh CIDR exhausted")
 )
 
 // Traffic policy errors.

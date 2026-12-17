@@ -507,11 +507,37 @@ func retryPolicyToProto(p *model.RetryPolicy) *omnimeshv1.RetryPolicyInfo {
 	if p == nil {
 		return nil
 	}
-	return &omnimeshv1.RetryPolicyInfo{
+	info := &omnimeshv1.RetryPolicyInfo{
 		MaxRetries:    int32(p.MaxRetries),
 		RetryOn:       p.RetryOn,
 		BackoffBaseMs: p.BackoffBase.Milliseconds(),
 		BackoffMaxMs:  p.BackoffMax.Milliseconds(),
+	}
+	conditions, err := model.ParseRetryConditions(p.RetryOn)
+	if err != nil || len(conditions) == 0 {
+		// Validation rejects unknown names, so only a policy stored by an older
+		// version gets here. Agents then read the original names.
+		return info
+	}
+	info.RetryOn = nil
+	for _, condition := range conditions {
+		protoCondition, legacyName := retryConditionToProto(condition)
+		info.RetryConditions = append(info.RetryConditions, protoCondition)
+		info.RetryOn = append(info.RetryOn, legacyName)
+	}
+	return info
+}
+
+// retryConditionToProto returns the protocol value of a condition and the name
+// understood by agents that do not know the enum.
+func retryConditionToProto(c model.RetryCondition) (omnimeshv1.RetryCondition, string) {
+	switch c {
+	case model.RetryOnConnectionFailure:
+		return omnimeshv1.RetryCondition_RETRY_CONDITION_CONNECTION_FAILURE, "connect-failure"
+	case model.RetryOn5xx:
+		return omnimeshv1.RetryCondition_RETRY_CONDITION_HTTP_5XX, "5xx"
+	default:
+		return omnimeshv1.RetryCondition_RETRY_CONDITION_UNSPECIFIED, string(c)
 	}
 }
 

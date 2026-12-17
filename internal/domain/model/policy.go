@@ -34,7 +34,8 @@ func (p TrafficPolicy) TrafficPolicyID() ServiceID {
 type RetryPolicy struct {
 	// MaxRetries is the maximum number of retry attempts (0 = no retries).
 	MaxRetries int
-	// RetryOn lists the conditions that trigger a retry (e.g., "connection-failure", "5xx").
+	// RetryOn lists the conditions that trigger a retry, as written by the user
+	// (e.g., "connection-failure", "5xx"). ParseRetryConditions interprets them.
 	RetryOn []string
 	// BackoffBase is the initial backoff duration between retries.
 	BackoffBase time.Duration

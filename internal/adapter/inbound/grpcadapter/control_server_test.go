@@ -29,7 +29,7 @@ func newTestControlPlaneServer(t *testing.T) (*ControlPlaneServer, *apptest.Mock
 	depStore := apptest.NewMockDependencyStore()
 	cidr := netip.MustParsePrefix("100.64.0.0/10")
 
-	nsApp := namespace.NewNamespaceAppService(resources, cidr, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(cidr), nil)
 	if err := nsApp.Apply(context.Background(), &model.Namespace{Name: "production"}); err != nil {
 		t.Fatalf("seed namespace: %v", err)
 	}

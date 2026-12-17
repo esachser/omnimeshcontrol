@@ -23,6 +23,8 @@ This is more than a missing feature: an operator who applies a rate limit today 
 
 **The names of retry conditions do not match.** The control plane documents and tests `connection-failure`, and for TCP services it is the only value accepted. The data plane only knows `connect-failure`, `connect_failure`, `reset`, `5xx` and `all`. So a policy with the documented name alone **turns connection retries off**, and a TCP service has no valid way to write the condition. *[read]* `policy_validator.go:57`, `proxy/router.go:956`
 
+**Fixed by E10-1:** the protocol has an enum for the conditions, both sides accept the old names, and the control plane rejects unknown ones.
+
 Also: the maximum ejection percentage is 0 to 1 in validation and documented as 0 to 100 in the protocol.
 
 ## Proposal
@@ -36,7 +38,7 @@ Retries need a safety rule: by default, retry HTTP only for idempotent methods, 
 
 ## Tasks
 
-- [ ] E10-1 Align the retry names through enums in the protocol, with a contract test
+- [x] E10-1 Align the retry names through enums in the protocol, with a contract test
 - [ ] E10-2 Capability reporting, and rejection of unsupported policies
 - [ ] E10-3 Connect, request and idle timeouts
 - [ ] E10-4 Circuit breaker, with its state visible in metrics

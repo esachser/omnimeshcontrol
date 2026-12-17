@@ -10,9 +10,8 @@ Agents connect on port 9091, with mTLS when SPIRE is enabled. Administrators use
 
 ## What is incorrect or missing
 
-- **The admin API has no TLS, no authentication and no authorization, and listens on all interfaces.** Whoever reaches port 9090 can create an allow-all policy or delete every service. *[read]* `cmd/omnimeshcontrol/main.go`
+- **The admin API has no TLS, no authentication and no authorization.** It listens only on the local machine by default since E05-2. On a network address, whoever reaches port 9090 can create an allow-all policy or delete every service. *[read]* `cmd/omnimeshcontrol/main.go`
 - `omnimeshctl` only supports insecure connections. *[read]* `commands/root.go:50`
-- If both addresses are equal, the agent service is also served without TLS, even with SPIRE enabled. *[read]*
 - SPIRE is off by default in the control plane and on by default in the data plane. *[read]*
 - The connection to the SPIRE server accepts any SPIFFE identity (`AuthorizeAny`), or runs without TLS when no certificate is set. *[read]* `spire.go:581`, `:608`
 - There is no audit record of who changed what.
@@ -33,8 +32,8 @@ Secure by default, with one explicit `--insecure-dev` switch that binds only to 
 ## Tasks
 
 - [ ] E05-1 TLS on the admin API and in `omnimeshctl`
-- [ ] E05-2 Bind to loopback by default until TLS is configured
-- [ ] E05-3 Refuse to start when agent and admin share an address with different security
+- [x] E05-2 Bind to loopback by default until TLS is configured
+- [x] E05-3 Refuse to start when agent and admin share an address with different security
 - [ ] E05-4 mTLS authentication, then OIDC
 - [ ] E05-5 Role-based access with namespace scope
 - [ ] E05-6 Audit log

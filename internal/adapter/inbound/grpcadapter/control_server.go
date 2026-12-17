@@ -201,8 +201,15 @@ func (s *ControlPlaneServer) applyNamespace(ctx context.Context, r *omnimeshv1.R
 	}
 
 	if err := s.namespaces.Apply(ctx, ns); err != nil {
-		if errors.Is(err, domain.ErrInvalidName) || errors.Is(err, domain.ErrInvalidCIDR) {
+		switch {
+		case errors.Is(err, domain.ErrInvalidName), errors.Is(err, domain.ErrInvalidCIDR):
 			s.recordValidationError(ctx, r.Kind, "semantic")
+			return nil, status.Errorf(codes.InvalidArgument, "apply namespace: %v", err)
+		case errors.Is(err, domain.ErrCIDROverlap):
+			s.recordValidationError(ctx, r.Kind, "semantic")
+			return nil, status.Errorf(codes.FailedPrecondition, "apply namespace: %v", err)
+		case errors.Is(err, domain.ErrCIDRExhausted):
+			return nil, status.Errorf(codes.ResourceExhausted, "apply namespace: %v", err)
 		}
 		return nil, status.Errorf(codes.Internal, "apply namespace: %v", err)
 	}

@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -58,6 +59,7 @@ func run(logger *slog.Logger) error {
 	grpcAddr := envOrDefault("OMNIMESH_GRPC_ADDR", ":9090")
 	agentGrpcAddr := envOrDefault("OMNIMESH_AGENT_GRPC_ADDR", ":9091")
 	meshCIDR := envOrDefault("OMNIMESH_MESH_CIDR", "100.64.0.0/10")
+	namespaceBlockBits := envOrDefault("OMNIMESH_NAMESPACE_BLOCK_BITS", "20")
 	dnsZone := envOrDefault("OMNIMESH_DNS_ZONE", "omnimesh.local")
 
 	// --- SPIRE Configuration ---
@@ -148,14 +150,22 @@ func run(logger *slog.Logger) error {
 	depStore := etcdstore.NewEtcdDependencyStore(etcdClient)
 	depStore.SetTelemetry(metricsRec, traceExp)
 
-	// --- Parse default CIDR (used for namespaces that don't specify one) ---
+	// --- Parse mesh CIDR (divided into blocks for namespaces that don't specify one) ---
 	defaultCIDR, err := netip.ParsePrefix(meshCIDR)
 	if err != nil {
 		return fmt.Errorf("parse default mesh CIDR: %w", err)
 	}
+	blockBits, err := strconv.Atoi(namespaceBlockBits)
+	if err != nil {
+		return fmt.Errorf("parse OMNIMESH_NAMESPACE_BLOCK_BITS: %w", err)
+	}
+	namespaceBlocks, err := domainservice.NewBlockAllocator(defaultCIDR, blockBits)
+	if err != nil {
+		return fmt.Errorf("configure namespace blocks (OMNIMESH_MESH_CIDR, OMNIMESH_NAMESPACE_BLOCK_BITS): %w", err)
+	}
 
 	// --- Wire application services ---
-	nsApp := namespace.NewNamespaceAppService(resourceStore, defaultCIDR, logger)
+	nsApp := namespace.NewNamespaceAppService(resourceStore, namespaceBlocks, logger)
 	nsApp.SetTelemetry(metricsRec, traceExp)
 
 	// --- Initialize SPIRE Identity Manager if enabled ---

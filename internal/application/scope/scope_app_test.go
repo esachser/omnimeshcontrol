@@ -21,7 +21,7 @@ func TestAgentScopeAppService_GetAgentScope_IncludesNamespaces(t *testing.T) {
 	routes := apptest.NewMockRouteDistributor()
 	defaultCIDR := netip.MustParsePrefix("100.64.0.0/16")
 
-	nsApp := namespace.NewNamespaceAppService(resources, defaultCIDR, nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(defaultCIDR), nil)
 	authzApp := authz.NewAuthzAppService(resources, depStore, nil, nil)
 
 	ctx := context.Background()

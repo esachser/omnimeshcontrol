@@ -15,7 +15,7 @@ var testCIDR = netip.MustParsePrefix("100.64.0.0/10")
 
 func TestNamespaceAppService_ApplyAndGet(t *testing.T) {
 	resources := apptest.NewMockResourceStore()
-	app := NewNamespaceAppService(resources, testCIDR, nil)
+	app := NewNamespaceAppService(resources, apptest.NewBlockAllocator(testCIDR), nil)
 	ctx := context.Background()
 
 	ns := &model.Namespace{
@@ -42,7 +42,7 @@ func TestNamespaceAppService_ApplyAndGet(t *testing.T) {
 
 func TestNamespaceAppService_DeleteEmpty(t *testing.T) {
 	resources := apptest.NewMockResourceStore()
-	app := NewNamespaceAppService(resources, testCIDR, nil)
+	app := NewNamespaceAppService(resources, apptest.NewBlockAllocator(testCIDR), nil)
 	ctx := context.Background()
 
 	app.Apply(ctx, &model.Namespace{Name: "empty-ns"})
@@ -59,7 +59,7 @@ func TestNamespaceAppService_DeleteEmpty(t *testing.T) {
 
 func TestNamespaceAppService_DeleteNonEmpty(t *testing.T) {
 	resources := apptest.NewMockResourceStore()
-	app := NewNamespaceAppService(resources, testCIDR, nil)
+	app := NewNamespaceAppService(resources, apptest.NewBlockAllocator(testCIDR), nil)
 	ctx := context.Background()
 
 	app.Apply(ctx, &model.Namespace{Name: "non-empty"})
@@ -86,7 +86,7 @@ func TestNamespaceAppService_DeleteNonEmpty(t *testing.T) {
 
 func TestNamespaceAppService_List(t *testing.T) {
 	resources := apptest.NewMockResourceStore()
-	app := NewNamespaceAppService(resources, testCIDR, nil)
+	app := NewNamespaceAppService(resources, apptest.NewBlockAllocator(testCIDR), nil)
 	ctx := context.Background()
 
 	for _, name := range []string{"ns-a", "ns-b", "ns-c"} {

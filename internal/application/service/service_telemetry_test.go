@@ -18,7 +18,7 @@ func TestServiceAppService_Telemetry(t *testing.T) {
 	metrics := apptest.NewRecordingMetricsRecorder()
 	tracer := apptest.NewRecordingTraceExporter()
 
-	nsApp := namespace.NewNamespaceAppService(resources, netip.MustParsePrefix("100.64.0.0/10"), nil)
+	nsApp := namespace.NewNamespaceAppService(resources, apptest.NewBlockAllocator(netip.MustParsePrefix("100.64.0.0/10")), nil)
 	if err := nsApp.Apply(context.Background(), &model.Namespace{Name: "prod"}); err != nil {
 		t.Fatalf("Apply namespace error = %v", err)
 	}

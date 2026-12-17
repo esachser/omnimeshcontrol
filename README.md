@@ -316,8 +316,11 @@ spec:
 ## System Components & Subsystems
 
 ### IPAM (IP Address Management)
-- Automatically allocates unique Virtual IPs (VIPs) from the namespace CIDR (or the global mesh CIDR default `100.64.0.0/10`).
-- Implemented via the `IPAllocator` domain service and persisted atomically in etcd using transactional Compare-and-Swap (`Txn`).
+- Automatically allocates unique Virtual IPs (VIPs) from the namespace CIDR.
+- A namespace without a CIDR receives its own free block of the mesh CIDR, by default a `/20` (about 4,000 addresses) of `100.64.0.0/10`.
+- Rejects a namespace whose CIDR or subnets overlap another namespace.
+- Namespaces created by older versions can hold the whole mesh CIDR. They keep working and can be updated, but new namespaces then need an explicit CIDR outside it, until the old ones are recreated.
+- Implemented via the `BlockAllocator` domain service and persisted atomically in etcd using transactional Compare-and-Swap (`Txn`).
 - Avoids collisions across concurrent control plane nodes.
 
 ### Zero-Trust Identity & Security (SPIFFE/SPIRE)
@@ -463,7 +466,8 @@ If you prefer running components in dedicated terminals:
 | :--- | :--- | :--- |
 | `OMNIMESH_GRPC_ADDR` | `:9090` | Listen address for the ControlPlane (CLI / Admin) gRPC API. |
 | `OMNIMESH_AGENT_GRPC_ADDR` | `:9091` | Listen address for Data Plane Agent bidirectional streaming. |
-| `OMNIMESH_MESH_CIDR` | `100.64.0.0/10` | Global default CIDR used for IPAM when namespaces omit one. |
+| `OMNIMESH_MESH_CIDR` | `100.64.0.0/10` | IPv4 range divided into blocks for namespaces that omit a CIDR. |
+| `OMNIMESH_NAMESPACE_BLOCK_BITS` | `20` | Prefix length of each of those blocks. Must be between the length of `OMNIMESH_MESH_CIDR` and 30. |
 | `OMNIMESH_DNS_ZONE` | `omnimesh.local` | Base DNS zone for SkyDNS / CoreDNS synthesis. |
 | `OMNIMESH_ETCD_ENDPOINTS` | `http://localhost:2379` | Comma-separated list of etcd v3 client endpoints. |
 | `OMNIMESH_ETCD_DIAL_TIMEOUT` | `5s` | Timeout duration for connecting to etcd. |

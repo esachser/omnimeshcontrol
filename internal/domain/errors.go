@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package domain contains core business logic, domain services, and error definitions.
 // This package has ZERO external dependencies — only Go standard library types.
 package domain

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package otelmetrics implements the outbound.MetricsRecorder port using the
 // OpenTelemetry Metrics SDK with support for Prometheus /metrics scraping and
 // OTLP (gRPC and HTTP) export, plus RFC-0005 §10 cardinality controls.

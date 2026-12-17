@@ -19,6 +19,16 @@ defaults:
     shell: bash
 
 jobs:
+  license:
+    name: License headers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: scripts/check-license-headers.sh
+
   test:
     name: Test (${{ matrix.name }})
     strategy:

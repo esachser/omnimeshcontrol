@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package etcdstore
 
 import (
@@ -144,18 +146,24 @@ func (d *EtcdRouteDistributor) AllRoutes() []model.TargetRoute {
 	return result
 }
 
-// Run seeds the in-memory cache from etcd and then watches for changes.
+// Run watches for changes, seeds the in-memory cache from etcd, and then applies them.
 // It blocks until ctx is cancelled. Call as a goroutine.
 func (d *EtcdRouteDistributor) Run(ctx context.Context) error {
-	// Seed cache from current etcd state.
-	if err := d.loadAll(ctx); err != nil {
-		return fmt.Errorf("etcd route distributor: initial load: %w", err)
-	}
+	// Stop the watch if the initial load fails.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 
-	// Watch for subsequent changes.
+	// Open the watch before listing. A change made while the list is read is then
+	// delivered as an event; listing first would lose it, and a withdrawn route
+	// would stay in the cache. Events older than the list are applied in order, so
+	// the cache still ends at the current state.
 	eventCh, err := d.stateStore.WatchTargetRoutes(ctx)
 	if err != nil {
 		return fmt.Errorf("etcd route distributor: watch: %w", err)
+	}
+
+	if err := d.loadAll(ctx); err != nil {
+		return fmt.Errorf("etcd route distributor: initial load: %w", err)
 	}
 
 	for {

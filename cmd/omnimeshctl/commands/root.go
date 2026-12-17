@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package commands contains all cobra CLI commands for omnimeshctl.
 package commands
 

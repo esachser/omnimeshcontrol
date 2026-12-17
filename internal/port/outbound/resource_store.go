@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package outbound defines the driven port interfaces — contracts for infrastructure
 // that the application layer needs. Implementations live in internal/adapter/outbound/.
 package outbound

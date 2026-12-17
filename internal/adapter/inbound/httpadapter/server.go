@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package httpadapter implements the inbound HTTP adapter for observability
 // endpoints: /metrics (Prometheus/OpenMetrics), /api/v1/targets (Prometheus HTTP SD),
 // and /healthz (RFC-0005 §9).

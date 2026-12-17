@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package etcdstore
 
 import (
@@ -8,6 +10,7 @@ import (
 
 	"github.com/esachser/omnimeshcontrol/internal/application/route"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
+	"github.com/esachser/omnimeshcontrol/internal/port/outbound"
 )
 
 // --- Mock ScopeDistributor ---
@@ -127,6 +130,56 @@ func TestEtcdRouteDistributor_WithdrawRoute(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Errorf("AllRoutes() still has %d routes after withdraw", len(dist.AllRoutes()))
+}
+
+// withdrawAfterList is a state store that removes a route right after the first
+// list, which is the moment between the initial load and the first watch event.
+type withdrawAfterList struct {
+	outbound.StateStore
+	route model.TargetRoute
+	once  sync.Once
+}
+
+func (s *withdrawAfterList) ListTargetRoutes(ctx context.Context, namespace string) ([]*model.TargetRoute, error) {
+	routes, err := s.StateStore.ListTargetRoutes(ctx, namespace)
+	if err != nil {
+		return nil, err
+	}
+	s.once.Do(func() {
+		err = s.DeleteTargetRoute(ctx, s.route.Namespace, s.route.NodeID, s.route.TargetService, s.route.Name)
+	})
+	return routes, err
+}
+
+func TestEtcdRouteDistributor_WithdrawDuringInitialLoad(t *testing.T) {
+	client, cleanup := testEtcdClient(t)
+	defer cleanup()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	stateStore, _ := NewEtcdStateStore(client)
+	gone := model.TargetRoute{Name: "gone", Namespace: "default", TargetService: "svc", NodeID: "node-1"}
+	kept := model.TargetRoute{Name: "kept", Namespace: "default", TargetService: "svc", NodeID: "node-1"}
+	for _, r := range []model.TargetRoute{gone, kept} {
+		if err := stateStore.PersistTargetRoute(ctx, &r, 0); err != nil {
+			t.Fatalf("PersistTargetRoute(%q) error = %v", r.Name, err)
+		}
+	}
+
+	targetApp := route.NewTargetAppService(NewEtcdResourceStore(client), nil)
+	dist := NewEtcdRouteDistributor(&withdrawAfterList{StateStore: stateStore, route: gone}, targetApp, nil)
+	dist.SetScopeDistributor(newMockScopeDistributor())
+	go dist.Run(ctx) //nolint:errcheck
+
+	var all []model.TargetRoute
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		all = dist.AllRoutes()
+		if len(all) == 1 && all[0].Name == "kept" {
+			return
+		}
+	}
+	t.Errorf("AllRoutes() = %v, want only the route that was not withdrawn", all)
 }
 
 func TestEtcdRouteDistributor_SeedFromExistingEtcdData(t *testing.T) {

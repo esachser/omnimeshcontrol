@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package etcddns provides the DNS adapter that writes /skydns/ keys to etcd
 // for CoreDNS consumption.
 package etcddns

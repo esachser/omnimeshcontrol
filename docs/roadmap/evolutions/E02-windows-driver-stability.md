@@ -10,7 +10,7 @@ A fault here is a blue screen on a customer's server. This is the highest risk i
 
 `Driver.c` (670 lines) registers a WFP callout at `ALE_CONNECT_REDIRECT_V4`, creates one filter per mesh subnet and redirects connections to the local proxy, passing on the original destination and process id. The approach is the right one for Windows.
 
-All findings below come from reading the code; no crash was reproduced. Findings 1 to 7 are fixed. The fixed driver passed `test/driver-stability.ps1` in a virtual machine on 2026-12-17: a failure at each of 10 startup steps, 20 starts and stops, and 6,668 configurations while 674,416 connections were redirected.
+All findings below come from reading the code; no crash was reproduced. Findings 1 to 7 are fixed. The fixed driver passed `test/driver-stability.ps1` in a virtual machine on 2026-12-17: a failure at each of 10 startup steps, 20 starts and stops, and 6,668 configurations while 674,416 connections were redirected. It passed again with the standard checks of Driver Verifier on, with 449,744 connections.
 
 ## What is incorrect
 
@@ -51,7 +51,7 @@ Give each filter a rule id instead of a pointer. The classify callback copies th
 - [ ] E02-6 Fail-closed option and counters (12)
 - [ ] E02-7 Version handshake IOCTL
 - [ ] E02-8 Remove dead code, fix encoding, comments in English
-- [ ] E02-9 Run Driver Verifier, Static Driver Verifier and CodeQL for drivers
+- [ ] E02-9 Run Driver Verifier, Static Driver Verifier and CodeQL for drivers (Driver Verifier done)
 - [ ] E02-10 Stress test: open and close the agent in a loop under connection load, with Verifier on
 
 ## Done when

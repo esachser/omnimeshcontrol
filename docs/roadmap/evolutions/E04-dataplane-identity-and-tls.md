@@ -12,11 +12,11 @@ The agent asks SPIRE for the certificate of the calling process and opens an mTL
 
 ## What is incorrect
 
-All from reading the code, not reproduced.
+All from reading the code. Only finding 1 was reproduced.
 
 | # | Finding | Where | Consequence |
 | --- | --- | --- | --- |
-| 1 | TLS clients are cached by the **memory address** of the TLS configuration, and a new configuration is built per call. | `hbone/client.go` `getClient` | No connection reuse, unbounded memory growth and, if an address is reused after garbage collection, a connection could go out with **another service's identity** |
+| 1 | TLS clients are cached by the **memory address** of the TLS configuration, and a new configuration is built per call. | `hbone/client.go` `getClient` | No connection reuse, unbounded memory growth and, if an address is reused after garbage collection, a connection could go out with **another service's identity**. Reproduced in a test (41 of 320 parallel tunnels) and fixed in E04-1 |
 | 2 | The certificate cache is keyed by process id only and never pruned. | `spiffe/delegated_provider.go` | A new process that gets a recycled id may receive the previous one's identity |
 | 3 | The client accepts any certificate of the trust domain as the destination. | `delegated_provider.go` | Any workload with a certificate can pose as a destination node |
 | 4 | With no bundle source, `InsecureSkipVerify` is set. | same | The server is not verified at all |
@@ -37,9 +37,9 @@ All from reading the code, not reproduced.
 
 ## Tasks
 
-- [ ] E04-1 Fix the TLS client cache, with a test that runs two identities in parallel (1)
+- [x] E04-1 Fix the TLS client cache, with a test that runs two identities in parallel (1)
 - [ ] E04-2 Fix and prune the certificate cache (2)
-- [ ] E04-3 Verify the destination node's identity (3, 4); needs [E06](E06-agent-identity-and-stream.md)
+- [ ] E04-3 Verify the destination node's identity (3, 4), and add the expected identity to the key of the TLS client cache; needs [E06](E06-agent-identity-and-stream.md)
 - [ ] E04-4 Fail closed on TLS and SPIRE errors, with one explicit development flag (5)
 - [ ] E04-5 Remove dialing by header (6) and authorize on the dialed port (7)
 - [ ] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Recommendation: log only, never change the result

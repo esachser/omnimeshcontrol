@@ -1,0 +1,48 @@
+# E16. Observability and daily operation
+
+| Priority | Milestone | Size | Repos | Depends on |
+| --- | --- | --- | --- | --- |
+| P1 | 0.4 | M | all | E06 |
+
+## Where it stands
+
+This is one of the strongest areas: OpenTelemetry metrics and traces in both components, a Prometheus endpoint, trace headers added to HTTP, and metrics for authorization decisions.
+
+## What is missing or could be better
+
+- The data plane writes plain text with the standard `log` package (about 100 calls), including lines per connection, with no levels or fields. The control plane already uses structured logs. *[read]*
+- No ready dashboards, alerts or runbooks.
+- No command answers "why can't A talk to B?", which is the question operators will ask most.
+- The driver reports nothing to the agent.
+- RFC-REVIEW.md raises two valid points to settle: too many metric series in large meshes, and the limits of tracing for plain TCP.
+
+## Proposal
+
+Add these commands to `omnimeshctl`:
+
+| Command | Answers |
+| --- | --- |
+| `status` | Are all nodes connected, with the latest configuration? |
+| `doctor` | Is this node ready: driver, SPIRE, DNS, clock, ports, certificates? |
+| `explain A B --port --path` | Which policy allows or denies, and which route is used? |
+| `tap` | Live connections, with permission and audit |
+| `support-bundle` | Logs, configuration and versions, with secrets removed |
+
+`explain` must use the data plane's authorization engine, shared as a library, so that its answers always match what the agents do.
+
+## Tasks
+
+- [ ] E16-1 Structured logs in the data plane, and a sampled access log
+- [ ] E16-2 Windows Event Log and journald output
+- [ ] E16-3 Health and readiness endpoints in the agent
+- [ ] E16-4 `status` and `doctor`
+- [ ] E16-5 One shared authorization engine, and `explain`
+- [ ] E16-6 `support-bundle`
+- [ ] E16-7 Grafana dashboards and alert rules, tested in the lab
+- [ ] E16-8 Limits for metric series, and guidance
+- [ ] E16-9 Driver counters as metrics
+
+## Done when
+
+- Someone who did not write the code finds the cause of five prepared faults using only the tools and runbooks.
+- Every alert links to a runbook.

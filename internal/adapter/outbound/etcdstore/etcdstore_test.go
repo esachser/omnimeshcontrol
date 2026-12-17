@@ -30,7 +30,14 @@ func testEtcdClient(t *testing.T) (*clientv3.Client, func()) {
 		if err != nil {
 			t.Fatalf("failed to create etcd client: %v", err)
 		}
-		_, _ = client.Delete(ctx, "/omnimesh/", clientv3.WithPrefix())
+		// Whoever sets ETCD_ENDPOINTS expects storage to be tested, so a missing etcd
+		// is a failure here and not a reason to skip.
+		pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		if _, err := client.Delete(pingCtx, "/omnimesh/", clientv3.WithPrefix()); err != nil {
+			_ = client.Close()
+			t.Fatalf("etcd at %s is not usable: %v", endpoints, err)
+		}
 		cleanup := func() {
 			_, _ = client.Delete(ctx, "/omnimesh/", clientv3.WithPrefix())
 			_ = client.Close()

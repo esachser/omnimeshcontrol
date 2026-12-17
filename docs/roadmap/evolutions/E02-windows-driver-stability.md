@@ -10,7 +10,7 @@ A fault here is a blue screen on a customer's server. This is the highest risk i
 
 `Driver.c` (670 lines) registers a WFP callout at `ALE_CONNECT_REDIRECT_V4`, creates one filter per mesh subnet and redirects connections to the local proxy, passing on the original destination and process id. The approach is the right one for Windows.
 
-All findings below come from reading the code. I did not load the driver or reproduce a crash.
+All findings below come from reading the code; no crash was reproduced. Findings 1 to 7 are fixed. The fixed driver passed `test/driver-stability.ps1` in a virtual machine on 2026-12-17: a failure at each of 10 startup steps, 20 starts and stops, and 6,668 configurations while 674,416 connections were redirected.
 
 ## What is incorrect
 
@@ -39,14 +39,14 @@ Also: unused template code (`Device.c`, `Queue.c`), a `static` global declared i
 
 ## Proposal
 
-Give each filter a reference-counted context that is released only when WFP reports the filter as gone (the callout's notify function), not when the file closes. Write one teardown routine used by both the failure path and unload: delete filters, unregister the callout (retry while busy), destroy the redirect handle, close the engine. Validate every IOCTL field and return real errors.
+Give each filter a rule id instead of a pointer. The classify callback copies the rule while it holds a lock, so a rule can be freed at any time. (The first proposal was a reference-counted context.) Write one teardown routine used by both the failure path and unload: delete filters, unregister the callout (retry while busy), destroy the redirect handle, close the engine. Validate every IOCTL field and return real errors.
 
 ## Tasks
 
-- [ ] E02-1 One ordered teardown for `DriverEntry` failure and unload (1, 2, 3, 5)
-- [ ] E02-2 Reference-counted filter context and a real notify callback (4)
-- [ ] E02-3 Complete every request on every path (6)
-- [ ] E02-4 Strict IOCTL validation; one config per handle, or an explicit replace (7, 8)
+- [x] E02-1 One ordered teardown for `DriverEntry` failure and unload (1, 2, 3, 5)
+- [x] E02-2 Filter context that cannot be used after it is freed (4)
+- [x] E02-3 Complete every request on every path (6)
+- [ ] E02-4 Strict IOCTL validation (8). One config per handle (7) is done
 - [ ] E02-5 TCP-only condition, honour `proxy_ip`, check the redirect state (9, 10, 11)
 - [ ] E02-6 Fail-closed option and counters (12)
 - [ ] E02-7 Version handshake IOCTL

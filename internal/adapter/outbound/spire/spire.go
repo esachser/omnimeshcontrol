@@ -14,7 +14,6 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/Microsoft/go-winio"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
 	"github.com/esachser/omnimeshcontrol/internal/port/outbound"
 	"github.com/spiffe/go-spiffe/v2/spiffeid"
@@ -529,42 +528,39 @@ func formatSPIFFEID(id *spiretypes.SPIFFEID) string {
 	return "spiffe://" + id.TrustDomain + id.Path
 }
 
+// errNamedPipeUnsupported indicates a named pipe address was used outside Windows.
+var errNamedPipeUnsupported = errors.New("named pipes are only supported on Windows")
+
+// contextDialer opens the transport connection used by a gRPC client.
+type contextDialer func(context.Context, string) (net.Conn, error)
+
+// serverTarget converts a configured SPIRE Server address to a gRPC target.
+// The dialer is nil for TCP, where gRPC connects by itself. Sockets and pipes use
+// the passthrough resolver, because gRPC would otherwise look them up in DNS.
+func serverTarget(raw string) (string, contextDialer) {
+	if path, ok := strings.CutPrefix(raw, "unix://"); ok {
+		return "passthrough:///" + path, func(ctx context.Context, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", path)
+		}
+	}
+
+	path := strings.TrimPrefix(raw, "npipe://")
+	if strings.HasPrefix(path, `\\spire-server\`) || strings.HasPrefix(path, `\\spire-agent\`) {
+		path = `\\.\pipe\` + strings.TrimPrefix(path, `\\`)
+	}
+	if strings.HasPrefix(path, `\\.\pipe\`) {
+		return "passthrough:///" + path, func(ctx context.Context, _ string) (net.Conn, error) {
+			return dialPipe(ctx, path)
+		}
+	}
+
+	return strings.TrimPrefix(path, "tcp://"), nil
+}
+
 // dialSpire establishes a gRPC connection to SPIRE Server.
 func dialSpire(ctx context.Context, cfg Config) (*grpc.ClientConn, error) {
-	var dialer func(context.Context, string) (net.Conn, error)
-	var address string
-
-	rawAddress := cfg.ServerAddr
-	if after, ok := strings.CutPrefix(rawAddress, "npipe://"); ok {
-		rawAddress = after
-	}
-
-	// Normalize Windows Named Pipe formats
-	if strings.HasPrefix(rawAddress, `\\spire-server\`) {
-		address = `\\.\pipe\spire-server\` + strings.TrimPrefix(rawAddress, `\\spire-server\`)
-		dialer = func(ctx context.Context, addr string) (net.Conn, error) {
-			return winio.DialPipeContext(ctx, addr)
-		}
-	} else if strings.HasPrefix(rawAddress, `\\spire-agent\`) {
-		address = `\\.\pipe\spire-agent\` + strings.TrimPrefix(rawAddress, `\\spire-agent\`)
-		dialer = func(ctx context.Context, addr string) (net.Conn, error) {
-			return winio.DialPipeContext(ctx, addr)
-		}
-	} else if strings.HasPrefix(rawAddress, `\\.\pipe\`) {
-		address = rawAddress
-		dialer = func(ctx context.Context, addr string) (net.Conn, error) {
-			return winio.DialPipeContext(ctx, addr)
-		}
-	} else if strings.HasPrefix(cfg.ServerAddr, "unix://") {
-		address = strings.TrimPrefix(cfg.ServerAddr, "unix://")
-		dialer = func(ctx context.Context, addr string) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, "unix", addr)
-		}
-	} else {
-		// TCP fallback
-		address = strings.TrimPrefix(cfg.ServerAddr, "tcp://")
-	}
+	address, dialer := serverTarget(cfg.ServerAddr)
 
 	var creds credentials.TransportCredentials
 	if cfg.AgentAddr != "" && cfg.CertFile == "" {

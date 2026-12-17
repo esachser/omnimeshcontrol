@@ -33,7 +33,7 @@ Not checked: race detector (no C compiler on this machine), known vulnerabilitie
 
 ## Tasks
 
-- [ ] E01-1 Make the control plane build for Linux, macOS and Windows
+- [x] E01-1 Make the control plane build for Linux, macOS and Windows
 - [ ] E01-2 CI matrix for the two Go repositories (windows, linux, macos; amd64, arm64)
 - [ ] E01-3 Integration tests fail, not skip, when CI has no etcd
 - [ ] E01-4 Shared API module; remove `replace` and the duplicate generated code

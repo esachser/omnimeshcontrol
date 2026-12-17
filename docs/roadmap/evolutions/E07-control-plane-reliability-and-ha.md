@@ -14,7 +14,7 @@ State is in an external etcd, nodes are tracked with leases, and changes are dis
 | --- | --- | --- |
 | 1 | Leader election exists but nothing calls `Campaign`. | No instance ever becomes leader |
 | 2 | When a watch channel closes, each update service returns without error and is not restarted. | The control plane keeps running but stops distributing that type of change, with no alarm |
-| 3 | List and watch are not joined by a revision. | Changes between the two are lost |
+| 3 | List and watch are not joined by a revision. | Changes between the two are lost. Fixed for the route distributor at startup (CI caught it); the general fix is E07-1 |
 | 4 | Watch errors, including compaction, are not checked. | Same as 2 |
 | 5 | `etcd_route_distributor.handleEvent` uses a route that may be nil. | Possible panic. The package has no tests |
 | 6 | Health is stored as namespace/service/route, without the node. | Two nodes that use the same route name overwrite each other |

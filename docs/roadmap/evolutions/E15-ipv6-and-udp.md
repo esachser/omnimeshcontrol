@@ -10,14 +10,14 @@ Omnimesh handles **TCP over IPv4 only**, from the driver to the address allocato
 
 ## Why it matters before 1.0
 
-Applications often prefer IPv6 when a name resolves to both, so the behaviour for IPv6 and UDP has to be explicit, visible and documented.
+Not for the feature, but for the surprise. Applications often prefer IPv6 when a name resolves to both. If a service can also be reached by IPv6 or UDP outside the mesh, that traffic goes around encryption and policy with no warning. On Windows, connected UDP to a mesh address is currently sent to a TCP port and lost ([E02](E02-windows-driver-stability.md)).
 
 ## Proposal
 
 For 1.0:
 
 - Mesh DNS answers only IPv4, and gives an explicit empty answer for IPv6.
-- UDP to mesh addresses is blocked and counted.
+- UDP to mesh addresses is blocked and counted, not lost.
 - The limits are on the first page of the documentation.
 
 After 1.0:

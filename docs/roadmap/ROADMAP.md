@@ -1,16 +1,19 @@
 # Omnimesh: roadmap to 1.0.0
 
-> Public version. Details of open security work are kept private until they are fixed.
-
 Based on the code as of 2026-12-15: OmnimeshCallout `4521268`, omnimeshcontrol `e895ff0`, omnimeshdp `d6e8832`.
 
 ## Summary
 
 **Omnimesh is an advanced prototype with a good architecture.** The main path exists on Windows and Linux: capture a connection, identify the process, open an mTLS tunnel in its name, route it and authorize it. Configuration, addresses, DNS, identities, metrics and traces are there too.
 
-**It is in development and not ready for production.** Driver stability, access control, identity and address management come first ([E02](evolutions/E02-windows-driver-stability.md), [E04](evolutions/E04-dataplane-identity-and-tls.md), [E05](evolutions/E05-control-plane-access-security.md), [E06](evolutions/E06-agent-identity-and-stream.md), [E08](evolutions/E08-ipam-and-resource-consistency.md)).
+**It is not ready for production, and the reason is not missing features.** Four things have to come first:
 
-So the order is: **make it solid, make it secure, make it durable, make it installable, and then expand** to Kubernetes and macOS. New platforms benefit from that base.
+1. The driver has faults that can crash Windows ([E02](evolutions/E02-windows-driver-stability.md)).
+2. Anyone who reaches the admin port can change the whole mesh ([E05](evolutions/E05-control-plane-access-security.md)).
+3. Identity is not checked in several places, so a node can pose as another ([E04](evolutions/E04-dataplane-identity-and-tls.md), [E06](evolutions/E06-agent-identity-and-stream.md)).
+4. Two namespaces with default settings give out the same addresses ([E08](evolutions/E08-ipam-and-resource-consistency.md)).
+
+So the order is: **make it solid, make it secure, make it durable, make it installable, and then expand** to Kubernetes and macOS. Adding platforms first would multiply the same faults.
 
 ## What 1.0.0 means
 
@@ -42,12 +45,12 @@ What I ran: build, vet and tests of both Go projects, cross-compilation for Linu
 | --- | --- | --- |
 | Architecture | Good | Clear separation (hexagonal) in both Go projects |
 | Tests | Fair | All that ran pass. Storage, gRPC client and WFP have little or none. No CI |
-| Windows capture | Prototype | Needs a stability pass. Not signed. WinDivert as alternative |
+| Windows capture | Prototype | Works by design, with stability faults. Not signed. WinDivert as alternative |
 | Linux capture | Good base | nftables and iptables. Expensive process lookup |
 | Control plane on Linux | **Does not compile** | One Windows-only call |
 | macOS | Compiles only | Data plane without capture |
 | Kubernetes | Not started | |
-| mTLS and identity | Working, to be hardened | SPIFFE and SPIRE integrated |
+| mTLS and identity | Working, with gaps | SPIFFE and SPIRE integrated |
 | Authorization | Good | TCP and HTTP rules, default deny |
 | Balancing, split, retries | Working | Weights ignored; retry names do not match |
 | Circuit breaker, rate limit, outlier detection | **Accepted but not applied** | Configuration has no effect |
@@ -108,22 +111,22 @@ macOS depends only on 0.2, so a second person could start it early.
 
 ### 0.1 Solid ground
 
-Scope: E01, E02, E03 (build), E08 (address allocation), E21 (license), E19 (correct wrong documents).
+Scope: E01, E02, E03 (build), E08 (duplicate addresses), E21 (license), E19 (correct wrong documents).
 
 - [ ] The three projects build from a fresh clone, and the control plane also on Linux
 - [ ] CI is required on every change, with real storage and the end-to-end lab
 - [ ] The driver runs 24 hours under Driver Verifier without a fault
-- [ ] Address allocation is unique across namespaces
-- [x] License decided: GPLv3 or later in all repositories
+- [ ] Two namespaces never share an address
+- [x] License decided: GPLv3 in all repositories
 - [ ] Signing process started with Microsoft, and with Apple
 
 ### 0.2 Secure by default
 
 Scope: E04, E05, E06, E18 (threat model), E22 (baseline).
 
-- [ ] Administration is authenticated, authorized and audited
-- [ ] Node identity is verified
-- [ ] Failure behaviour is defined and tested
+- [ ] A default installation refuses anonymous administration
+- [ ] A node cannot pose as another node or service
+- [ ] No failure leads to clear text traffic
 - [ ] Threat model published
 - [ ] First performance numbers published
 
@@ -229,7 +232,7 @@ If more people join, the same ids can become issues, with one GitHub milestone f
 | --- | --- | --- | --- |
 | 1 | License | **Decided 2026-12-16: GPLv3 or later, everywhere** | done |
 | 2 | Legal entity for the Microsoft and Apple accounts | Start now; it depends on third parties | 0.1 |
-| 3 | Meaning of a `DRY_RUN` policy | Log only | 0.2 |
+| 3 | Does a `DRY_RUN` policy allow traffic? | No, only log | 0.2 |
 | 4 | Default storage | PostgreSQL outside Kubernetes, support both | 0.3 |
 | 5 | Meaning of the SPIFFE ID in Kubernetes | Service account | 0.5 |
 | 6 | Identity source on macOS | Decide after a prototype | 0.6 |
@@ -239,7 +242,7 @@ If more people join, the same ids can become issues, with one GitHub milestone f
 
 | Risk | Effect | Response |
 | --- | --- | --- |
-| Driver stability | Loss of trust | E02 early; WinDivert as fallback; pilots in stages |
+| A driver fault at a customer | Loss of trust | E02 before everything; WinDivert as fallback; pilots in stages |
 | Signing takes long | Delays 0.4 | Start at 0.1 |
 | Scope too large for the team | Nothing gets finished | Respect the order. If something must go, postpone macOS or ingress, never security |
 | Others advance on Windows | Less difference | Linkerd, through Buoyant's commercial product, already has Windows containers and a signed driver for Windows Server 2025 ([docs](https://docs.buoyant.io/buoyant-enterprise-linkerd/latest/features/windows-mesh-expansion/)). Focus on what differs: no Kubernetes required, Windows and Linux as equals, open storage choice |
@@ -251,12 +254,12 @@ If more people join, the same ids can become issues, with one GitHub milestone f
 In this order. They are small or unblock others.
 
 1. E01-1 Make the control plane compile on Linux
-2. E08-1 and E08-2 Address allocation
+2. E08-1 Test that reproduces the duplicate address, then E08-2
 3. E10-1 Align the retry names
 4. E06-6 Fix the health cache
 5. E01-2 CI for the two Go projects
 6. E21-11 License headers in source files (E21-1, the decision, is done)
-7. E02-1 Ordered teardown in the driver
-8. E02-2 Filter context lifetime
-9. E05-2 Safe default addresses for administration
-10. E04-1 TLS client lifecycle
+7. E02-1 Safe teardown in the driver
+8. E02-2 Safe filter context
+9. E05-2 Admin API only on loopback until it has TLS
+10. E04-1 Fix the TLS client cache

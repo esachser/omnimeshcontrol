@@ -4,30 +4,58 @@
 | --- | --- | --- | --- | --- |
 | P0 | 0.1 | M | OmnimeshCallout | none |
 
-> Public version. Details of open security work are kept private until they are fixed.
+A fault here is a blue screen on a customer's server. This is the highest risk in the project.
 
 ## Where it stands
 
-The driver registers a Windows Filtering Platform callout, creates one filter per mesh subnet and redirects connections to the local agent, passing on the original destination and the process id. It is a prototype and needs a stability pass before it is used on servers that matter.
+`Driver.c` (670 lines) registers a WFP callout at `ALE_CONNECT_REDIRECT_V4`, creates one filter per mesh subnet and redirects connections to the local proxy, passing on the original destination and process id. The approach is the right one for Windows.
+
+All findings below come from reading the code. I did not load the driver or reproduce a crash.
+
+## What is incorrect
+
+| # | Finding | Consequence |
+| --- | --- | --- |
+| 1 | The failure path of `DriverEntry` calls `OmnimeshCalloutEvtDriverContextDestroy(DriverObject)`, which reads a WDF file context from an object that is not one. | Probable blue screen whenever initialization fails |
+| 2 | If the redirect handle cannot be created, `DriverEntry` returns with the callout registered and the engine open. | The callout points to unloaded code |
+| 3 | `WdfDeviceInitFree` is called after `WdfDeviceCreate` succeeded and consumed the pointer. | Invalid free on later errors |
+| 4 | The filter's raw context points at the file object's memory. On close, the filter is deleted and the memory freed without waiting for classify calls in flight. | Use after free under load when the agent stops |
+| 5 | Unload destroys the redirect handle first and ignores the result of `FwpsCalloutUnregisterById`, which can be "device busy". | Crash or stuck unload |
+| 6 | `OmnimeshCalloutCreate` returns without completing the request if `ExUuidCreate` fails. | The agent hangs when it opens the device |
+| 7 | A second `SET_CONFIG` on the same handle overwrites `FilterId`. | Leaked filter |
+| 8 | Short buffers and unknown control codes, including the declared `IOCTL_MESH_GET_PID`, complete with success. | The agent believes that a failed setup worked |
+| 9 | The filter has no protocol condition. | Connected UDP to mesh addresses is sent to a TCP proxy port |
+| 10 | `proxy_ip` is ignored. If the application bound a specific local address, the destination becomes that address, while the proxy listens on `127.0.0.1`. | Those connections fail |
+| 11 | No call to `FwpsQueryConnectionRedirectState`. | Loops or conflicts with other products that redirect |
+| 12 | If redirection fails, the connection is allowed. | Traffic leaves without encryption or policy, silently |
+
+Also: unused template code (`Device.c`, `Queue.c`), a `static` global declared in a header, and comments with broken encoding or about an older Rust agent.
+
+## What could be better
+
+- A version handshake between agent and driver.
+- A choice between fail-open and fail-closed, with closed as the default for protected subnets.
+- Counters that the agent can read: redirected, failed, skipped.
 
 ## Proposal
 
-One ordered teardown routine, clear ownership of resources, strict validation of requests, and a version handshake between agent and driver.
+Give each filter a reference-counted context that is released only when WFP reports the filter as gone (the callout's notify function), not when the file closes. Write one teardown routine used by both the failure path and unload: delete filters, unregister the callout (retry while busy), destroy the redirect handle, close the engine. Validate every IOCTL field and return real errors.
 
 ## Tasks
 
-- [ ] E02-1 Ordered teardown
-- [ ] E02-2 Filter context lifetime
-- [ ] E02-3 Request completion
-- [ ] E02-4 Request validation
-- [ ] E02-5 Connection conditions and redirect state
-- [ ] E02-6 Failure mode option and counters
-- [ ] E02-7 Version handshake
-- [ ] E02-8 Remove unused code; comments in English
-- [ ] E02-9 Driver Verifier, Static Driver Verifier and CodeQL for drivers
-- [ ] E02-10 Stress test under connection load
+- [ ] E02-1 One ordered teardown for `DriverEntry` failure and unload (1, 2, 3, 5)
+- [ ] E02-2 Reference-counted filter context and a real notify callback (4)
+- [ ] E02-3 Complete every request on every path (6)
+- [ ] E02-4 Strict IOCTL validation; one config per handle, or an explicit replace (7, 8)
+- [ ] E02-5 TCP-only condition, honour `proxy_ip`, check the redirect state (9, 10, 11)
+- [ ] E02-6 Fail-closed option and counters (12)
+- [ ] E02-7 Version handshake IOCTL
+- [ ] E02-8 Remove dead code, fix encoding, comments in English
+- [ ] E02-9 Run Driver Verifier, Static Driver Verifier and CodeQL for drivers
+- [ ] E02-10 Stress test: open and close the agent in a loop under connection load, with Verifier on
 
 ## Done when
 
-- 24 hours of the stress test under Driver Verifier without a fault.
+- 24 hours of the stress test under Driver Verifier without a crash or leak.
+- Failure injection at each initialization step leaves the system clean.
 - Static analysis reports no must-fix issue.

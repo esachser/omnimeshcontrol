@@ -4,28 +4,44 @@
 | --- | --- | --- | --- | --- |
 | P0 | 0.2 | M | omnimeshcontrol, omnimeshdp | E01 |
 
-> Public version. Details of open security work are kept private until they are fixed.
-
 ## Where it stands
 
-Each agent keeps one bidirectional stream with the control plane, receives a snapshot and then updates, and keeps its last configuration if the control plane goes away.
+Each agent keeps one bidirectional stream with the control plane, receives a full snapshot and then incremental updates, and keeps its last configuration if the control plane goes away. That last property is valuable and must be preserved.
+
+## What is incorrect
+
+All from reading the code.
+
+| # | Finding | Consequence |
+| --- | --- | --- |
+| 1 | The agent's SPIFFE ID is only logged. It is not compared with the node id or with the services it announces. | Any accepted agent can register as another node, or announce any service and receive its traffic |
+| 2 | `stream.Send` is called from several goroutines with no lock per stream. gRPC for Go does not allow that. | Corrupted messages or a crash under load |
+| 3 | The stream joins the active list before its snapshot is sent. | An update may arrive first and then be overwritten by an older snapshot |
+| 4 | When an old stream ends, it removes the node's entry without checking that it is still the current one. | A fast reconnect can disconnect the new stream and expire the node |
+| 5 | Every update goes to every agent and waits for all of them. | One slow agent delays the whole mesh |
+| 6 | In the agent, removing one service deletes **all** cached health reports, because a condition compares a key with itself (`agent/control_plane.go`, `SendServiceUpdates`). | Wrong health after the next reconnect |
+| 7 | The agent needs the control plane at first start, and reconnects at a fixed interval. | No start during an outage, and a reconnect storm after it |
 
 ## Proposal
 
-Nodes as managed resources, one sender and one bounded queue per stream, numbered configuration versions with acknowledgement, and a configuration copy on disk.
+- Register nodes as resources, or derive them from the SPIRE agent identity, with the list of services each node may announce. Reject the rest.
+- One sender goroutine and one bounded queue per stream. If a queue overflows, drop it and send a fresh snapshot.
+- Number every configuration version. Agents acknowledge the version they applied, which also gives operators a "configuration in sync" view.
+- Store the last good configuration on disk, protected by file permissions, and use it at start.
 
 ## Tasks
 
-- [ ] E06-1 Node identity
-- [ ] E06-2 Node permissions
-- [ ] E06-3 One sender and one queue per stream
-- [ ] E06-4 Versioned snapshot and updates, with acknowledgement
-- [ ] E06-5 Stream cleanup on reconnect
-- [ ] E06-6 Health cache after service removal
-- [ ] E06-7 Backoff with jitter, and a snapshot on disk
-- [ ] E06-8 Race tests with 1,000 simulated agents
+- [ ] E06-1 Bind the SPIFFE ID to the node id (1)
+- [ ] E06-2 Authorize announced services per node (1)
+- [ ] E06-3 One sender and one queue per stream (2, 5)
+- [ ] E06-4 Versioned snapshot and updates, with acknowledgement (3)
+- [ ] E06-5 Check that the stream is still current on cleanup (4)
+- [ ] E06-6 Fix the health cache (6)
+- [ ] E06-7 Backoff with jitter, and a snapshot on disk (7)
+- [ ] E06-8 Race tests with 1,000 simulated agents that connect and drop
 
 ## Done when
 
+- An agent with a valid certificate cannot announce a service it was not granted.
 - The race detector is clean in the simulation.
 - An agent restarts and serves traffic while the control plane is down.

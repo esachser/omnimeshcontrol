@@ -16,7 +16,7 @@ State is in an external etcd, nodes are tracked with leases, and changes are dis
 | 2 | When a watch channel closes, each update service returns without error and is not restarted. | The control plane keeps running but stops distributing that type of change, with no alarm |
 | 3 | List and watch are not joined by a revision. | Changes between the two are lost |
 | 4 | Watch errors, including compaction, are not checked. | Same as 2 |
-| 5 | `etcd_route_distributor` has no tests. | Error handling needs a review |
+| 5 | `etcd_route_distributor.handleEvent` uses a route that may be nil. | Possible panic. The package has no tests |
 | 6 | Health is stored as namespace/service/route, without the node. | Two nodes that use the same route name overwrite each other |
 | 7 | Callbacks for a lost node run only in the instance that tracked it. | If that instance dies, the behaviour is untested |
 | 8 | Deleting a service removes DNS, identity and address first, and the resource last. | A failure in the last step leaves a broken service that still exists |

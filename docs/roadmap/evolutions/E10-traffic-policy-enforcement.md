@@ -17,7 +17,7 @@ Working in the data plane: retries with backoff; random, round robin and least c
 | Outlier detection | yes | Same |
 | Weighted round robin | yes | Plain round robin; endpoint weights are ignored *[read]* |
 
-This is more than a missing feature: an operator who applies a rate limit today gets a success message, but the limit is not applied yet.
+This is more than a missing feature: an operator who applies a rate limit today gets a success message and no protection.
 
 ## What is incorrect
 

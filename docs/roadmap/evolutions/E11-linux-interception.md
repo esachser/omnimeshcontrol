@@ -11,7 +11,7 @@ The data plane redirects outbound TCP with nftables or iptables, recovers the or
 ## What is incorrect or could be better
 
 - **Finding the process is expensive.** For every connection the agent reads `/proc/net/tcp` and then walks the open files of all processes until it finds the socket. The cost grows with processes and connections. *[read]* `linuxutils/socket_linux.go`
-- The lookup needs to be more reliable for short-lived processes. *[read]*
+- **The lookup is a race.** A short-lived process can exit first, and then the connection has no identity. *[read]*
 - The rules attach only to the host's output path, so traffic from containers with their own network is not captured. This is the base of the work in [E12](E12-kubernetes.md). *[read]*
 - Rules stay in place if the agent crashes. Mesh connections then fail until it restarts. That is safe, but needs a service manager and documentation. *[read]*
 - Only PowerShell scripts exist for the development environment.

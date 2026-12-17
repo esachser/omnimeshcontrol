@@ -28,7 +28,7 @@ Add these commands to `omnimeshctl`:
 | `tap` | Live connections, with permission and audit |
 | `support-bundle` | Logs, configuration and versions, with secrets removed |
 
-`explain` must use the data plane's authorization engine, shared as a library, so that its answers always match what the agents do.
+The authorization logic exists twice, in the control plane evaluator and in the data plane engine, and they do not behave the same: the control plane version ignores labels, ports, HTTP rules, validity dates and open namespaces. `explain` must use the **data plane's** engine, shared as a library, or its answers will be wrong.
 
 ## Tasks
 

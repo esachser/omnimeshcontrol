@@ -4,29 +4,50 @@
 | --- | --- | --- | --- | --- |
 | P0 | 0.2 | M | omnimeshdp | E01 |
 
-> Public version. Details of open security work are kept private until they are fixed.
+Identity is the core promise of the mesh. These issues can weaken it without any visible error.
 
 ## Where it stands
 
-The agent asks SPIRE for the certificate of the calling process and opens an mTLS tunnel (HBONE, port 15008) in its name. The authorization engine uses compiled snapshots, evaluates deny rules first and denies by default, with 77% test coverage.
+The agent asks SPIRE for the certificate of the calling process and opens an mTLS tunnel (HBONE, port 15008) in that name. The authorization engine is well built: compiled snapshots, deny first, default deny, 77% test coverage.
+
+## What is incorrect
+
+All from reading the code, not reproduced.
+
+| # | Finding | Where | Consequence |
+| --- | --- | --- | --- |
+| 1 | TLS clients are cached by the **memory address** of the TLS configuration, and a new configuration is built per call. | `hbone/client.go` `getClient` | No connection reuse, unbounded memory growth and, if an address is reused after garbage collection, a connection could go out with **another service's identity** |
+| 2 | The certificate cache is keyed by process id only and never pruned. | `spiffe/delegated_provider.go` | A new process that gets a recycled id may receive the previous one's identity |
+| 3 | The client accepts any certificate of the trust domain as the destination. | `delegated_provider.go` | Any workload with a certificate can pose as a destination node |
+| 4 | With no bundle source, `InsecureSkipVerify` is set. | same | The server is not verified at all |
+| 5 | If server TLS cannot be set up, the error is swallowed and the server can run in clear text, where the caller identity is read from a plain header. | `orchestrator.go`, `hbone/server.go` | Spoofable identity. The engine denies unverified callers by default when SPIRE is on, which limits the damage |
+| 6 | When the service id is missing or unknown, the server dials the address given by the caller. | `hbone/server.go` | With a policy that allows any destination, or in permissive or dry-run mode, the node becomes an open relay. Strict mode without such a policy denies it |
+| 7 | Port rules use the port that the **caller claims** in `x-omnimesh-real-dest`, while the connection goes to the registered service port. | same | `destinationPorts` restrictions can be bypassed |
+| 8 | A policy with action `DRY_RUN` **allows** traffic that default deny would have blocked. | `authz/engine.go`, step 6 | Adding a policy "just to log" can open access. It may be intended, but must be decided and documented |
+| 9 | If the driver is absent, startup logs success and the error only appears later in the log. | `orchestrator.go`, WFP `Run` | Services look protected but are not |
 
 ## Proposal
 
-Harden identity handling and the TLS lifecycle, and make every failure mode explicit and tested.
+- Key TLS clients by SPIFFE ID, certificate serial and host, with idle eviction.
+- Key the certificate cache by process id **plus process creation time**.
+- Make the control plane send each node's expected SPIFFE ID, and verify it in the client.
+- Dial only services registered locally. Stop using the caller-supplied address as a destination.
+- Authorize on the port that will really be dialed.
+- Fail closed: no TLS means no listener, no interception means not ready.
 
 ## Tasks
 
-- [ ] E04-1 TLS client lifecycle
-- [ ] E04-2 Certificate cache lifecycle
-- [ ] E04-3 Destination identity, with [E06](E06-agent-identity-and-stream.md)
-- [ ] E04-4 Failure behaviour of TLS and SPIRE
-- [ ] E04-5 Request destination handling
-- [ ] E04-6 Define and document the meaning of a `DRY_RUN` policy
-- [ ] E04-7 Readiness reflects interception
-- [ ] E04-8 Negative tests for identity and headers
+- [ ] E04-1 Fix the TLS client cache, with a test that runs two identities in parallel (1)
+- [ ] E04-2 Fix and prune the certificate cache (2)
+- [ ] E04-3 Verify the destination node's identity (3, 4); needs [E06](E06-agent-identity-and-stream.md)
+- [ ] E04-4 Fail closed on TLS and SPIRE errors, with one explicit development flag (5)
+- [ ] E04-5 Remove dialing by header (6) and authorize on the dialed port (7)
+- [ ] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Recommendation: log only, never change the result
+- [ ] E04-7 Report ready only when interception is active (9)
+- [ ] E04-8 Negative tests: wrong identity, expired certificate, foreign trust domain, forged headers
 
 ## Done when
 
-- Every change has a test.
-- Failures never reduce protection.
+- Every finding has a test that failed before the fix.
+- Stopping SPIRE, removing the driver or corrupting the certificate never results in clear text traffic.
 - Memory stays flat after one million short connections.

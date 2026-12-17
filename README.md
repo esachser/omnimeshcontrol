@@ -329,7 +329,7 @@ spec:
 - When `OMNIMESH_SPIRE_ENABLED=true`, the `AgentService` gRPC server enforces mTLS using X.509 SVIDs sourced dynamically from the SPIRE Agent Workload API.
 
 ### Dual-Plane gRPC Streaming & Scope Distribution
-- **Port 9090 (`ControlPlaneService`)**: Admin/Operator API for CLI commands (`apply`, `get`, `delete`, `list`).
+- **Port 9090 (`ControlPlaneService`)**: Admin/Operator API for CLI commands (`apply`, `get`, `delete`, `list`). Listens only on the local machine by default.
 - **Port 9091 (`AgentService`)**: Bidirectional streaming endpoint (`AgentStream`).
   - **Agent ➔ Control Plane**: `RegisterNodeRequest`, `HealthReport`, `UpdateNodeServicesRequest`, `DrainNodeRequest`.
   - **Control Plane ➔ Agent**: `ScopeSnapshot` (complete configuration on connect) and `ScopeUpdate` (`ADD`, `MODIFY`, `REMOVE` events for services, routes, policies, health, and authorization).
@@ -464,8 +464,8 @@ If you prefer running components in dedicated terminals:
 
 | Variable | Default Value | Description |
 | :--- | :--- | :--- |
-| `OMNIMESH_GRPC_ADDR` | `:9090` | Listen address for the ControlPlane (CLI / Admin) gRPC API. |
-| `OMNIMESH_AGENT_GRPC_ADDR` | `:9091` | Listen address for Data Plane Agent bidirectional streaming. |
+| `OMNIMESH_GRPC_ADDR` | `127.0.0.1:9090` | Listen address for the ControlPlane (CLI / Admin) gRPC API. It has no TLS or authentication yet, so by default only the local machine can reach it. Another address works, but logs a warning. |
+| `OMNIMESH_AGENT_GRPC_ADDR` | `:9091` | Listen address for Data Plane Agent bidirectional streaming. With SPIRE enabled, it must not share a port with the admin API. |
 | `OMNIMESH_MESH_CIDR` | `100.64.0.0/10` | IPv4 range divided into blocks for namespaces that omit a CIDR. |
 | `OMNIMESH_NAMESPACE_BLOCK_BITS` | `20` | Prefix length of each of those blocks. Must be between the length of `OMNIMESH_MESH_CIDR` and 30. |
 | `OMNIMESH_DNS_ZONE` | `omnimesh.local` | Base DNS zone for SkyDNS / CoreDNS synthesis. |

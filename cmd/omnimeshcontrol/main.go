@@ -58,14 +58,26 @@ func run(logger *slog.Logger) error {
 	defer stop()
 
 	// --- Configuration (from env or defaults) ---
-	grpcAddr := envOrDefault("OMNIMESH_GRPC_ADDR", ":9090")
-	agentGrpcAddr := envOrDefault("OMNIMESH_AGENT_GRPC_ADDR", ":9091")
+	listenCfg := grpcadapter.ListenConfig{
+		ControlAddr: envOrDefault("OMNIMESH_GRPC_ADDR", grpcadapter.DefaultControlAddr),
+		AgentAddr:   envOrDefault("OMNIMESH_AGENT_GRPC_ADDR", grpcadapter.DefaultAgentAddr),
+	}
 	meshCIDR := envOrDefault("OMNIMESH_MESH_CIDR", "100.64.0.0/10")
 	namespaceBlockBits := envOrDefault("OMNIMESH_NAMESPACE_BLOCK_BITS", "20")
 	dnsZone := envOrDefault("OMNIMESH_DNS_ZONE", "omnimesh.local")
 
 	// --- SPIRE Configuration ---
 	spireEnabled := envOrDefault("OMNIMESH_SPIRE_ENABLED", "false") == "true"
+	listenCfg.AgentTLS = spireEnabled
+	if err := listenCfg.Validate(); err != nil {
+		return err
+	}
+	if listenCfg.ControlExposed() {
+		logger.Warn("the admin API accepts connections from other machines, without TLS or authentication: anyone who can reach it can change the mesh",
+			"addr", listenCfg.ControlAddr,
+			"safeDefault", grpcadapter.DefaultControlAddr,
+		)
+	}
 	defaultSpireServerAddr := "127.0.0.1:8081"
 	defaultSpireAgentAddr := "\\spire-agent\\public\\api"
 	if os.PathSeparator == '/' {
@@ -342,9 +354,9 @@ func run(logger *slog.Logger) error {
 	streamInterceptor := grpcadapter.StreamServerInterceptor(metricsRec, traceExp)
 
 	// 1. Control Plane Server (CLI / REST Gateway)
-	controlLis, err := net.Listen("tcp", grpcAddr)
+	controlLis, err := net.Listen("tcp", listenCfg.ControlAddr)
 	if err != nil {
-		return fmt.Errorf("listen control plane %s: %w", grpcAddr, err)
+		return fmt.Errorf("listen control plane %s: %w", listenCfg.ControlAddr, err)
 	}
 	controlGrpcServer := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(unaryInterceptor),
@@ -354,7 +366,7 @@ func run(logger *slog.Logger) error {
 
 	// 2. Agent Server (Sidecars / Proxies)
 	var agentGrpcServer *grpc.Server
-	if agentGrpcAddr == grpcAddr {
+	if listenCfg.SharedListener() {
 		// Single listener mode: register AgentService on controlGrpcServer
 		omnimeshv1.RegisterAgentServiceServer(controlGrpcServer, agentServer)
 	} else {
@@ -375,23 +387,23 @@ func run(logger *slog.Logger) error {
 			logger.Info("Agent gRPC server running without mTLS (SPIRE disabled)")
 		}
 
-		agentLis, err := net.Listen("tcp", agentGrpcAddr)
+		agentLis, err := net.Listen("tcp", listenCfg.AgentAddr)
 		if err != nil {
-			return fmt.Errorf("listen agent server %s: %w", agentGrpcAddr, err)
+			return fmt.Errorf("listen agent server %s: %w", listenCfg.AgentAddr, err)
 		}
 
 		agentGrpcServer = grpc.NewServer(agentServerOpts...)
 		omnimeshv1.RegisterAgentServiceServer(agentGrpcServer, agentServer)
 
 		go func() {
-			logger.Info("Agent gRPC server starting", "addr", agentGrpcAddr, "spireMTLS", spireEnabled)
+			logger.Info("Agent gRPC server starting", "addr", listenCfg.AgentAddr, "spireMTLS", spireEnabled)
 			if err := agentGrpcServer.Serve(agentLis); err != nil {
 				logger.Error("Agent gRPC server failed", "error", err)
 			}
 		}()
 	}
 
-	logger.Info("ControlPlane gRPC server starting", "addr", grpcAddr)
+	logger.Info("ControlPlane gRPC server starting", "addr", listenCfg.ControlAddr)
 
 	// Graceful shutdown.
 	go func() {

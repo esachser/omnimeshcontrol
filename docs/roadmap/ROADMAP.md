@@ -9,7 +9,7 @@ Based on the code as of 2026-12-15: OmnimeshCallout `4521268`, omnimeshcontrol `
 **It is not ready for production, and the reason is not missing features.** Four things have to come first:
 
 1. The driver has faults that can crash Windows ([E02](evolutions/E02-windows-driver-stability.md)).
-2. Anyone who reaches the admin port can change the whole mesh ([E05](evolutions/E05-control-plane-access-security.md)).
+2. Anyone who reaches the admin port can change the whole mesh. By default, only the local machine can reach it ([E05](evolutions/E05-control-plane-access-security.md)).
 3. Identity is not checked in several places, so a node can pose as another ([E04](evolutions/E04-dataplane-identity-and-tls.md), [E06](evolutions/E06-agent-identity-and-stream.md)).
 4. Two namespaces with default settings gave out the same addresses: fixed for new namespaces ([E08](evolutions/E08-ipam-and-resource-consistency.md)).
 
@@ -204,7 +204,7 @@ Status values: `not started`, `in progress`, `blocked`, `done`.
 | [E02](evolutions/E02-windows-driver-stability.md) | not started | 0 / 10 | | | 2026-12-16 |
 | [E03](evolutions/E03-driver-build-signing-install.md) | not started | 0 / 8 | | | 2026-12-16 |
 | [E04](evolutions/E04-dataplane-identity-and-tls.md) | not started | 0 / 8 | | | 2026-12-16 |
-| [E05](evolutions/E05-control-plane-access-security.md) | not started | 0 / 9 | | | 2026-12-16 |
+| [E05](evolutions/E05-control-plane-access-security.md) | in progress | 2 / 9 | | Admin API only on the local machine by default; startup refuses addresses that would drop the agents' mTLS | 2026-12-17 |
 | [E06](evolutions/E06-agent-identity-and-stream.md) | in progress | 1 / 8 | | `omnimeshdp` `agent/health_cache_test.go` | 2026-12-16 |
 | [E07](evolutions/E07-control-plane-reliability-and-ha.md) | not started | 0 / 8 | | | 2026-12-16 |
 | [E08](evolutions/E08-ipam-and-resource-consistency.md) | in progress | 2 / 8 | | `etcdstore/address_uniqueness_test.go`, run against real etcd | 2026-12-16 |

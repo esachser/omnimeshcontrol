@@ -51,15 +51,16 @@ func (v *PolicyValidator) validateRetry(retry *model.RetryPolicy, protocol model
 		return fmt.Errorf("%w: BackoffBase must be <= BackoffMax", domain.ErrInvalidRetryConfig)
 	}
 
-	// Check for L7-specific retry-on conditions on TCP services.
-	if !protocol.IsL7() && len(retry.RetryOn) > 0 {
-		for _, condition := range retry.RetryOn {
-			if condition != "connection-failure" {
-				return fmt.Errorf(
-					"%w: retry condition %q requires L7 protocol, but service uses %s",
-					domain.ErrProtocolMismatch, condition, protocol,
-				)
-			}
+	conditions, err := model.ParseRetryConditions(retry.RetryOn)
+	if err != nil {
+		return fmt.Errorf("%w: %w", domain.ErrInvalidRetryConfig, err)
+	}
+	for _, condition := range conditions {
+		if condition.RequiresL7() && !protocol.IsL7() {
+			return fmt.Errorf(
+				"%w: retry condition %q requires L7 protocol, but service uses %s",
+				domain.ErrProtocolMismatch, condition, protocol,
+			)
 		}
 	}
 	return nil

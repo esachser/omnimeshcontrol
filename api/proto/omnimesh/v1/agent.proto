@@ -151,13 +151,25 @@ message TrafficPolicyInfo {
   repeated TrafficRouteInfo routes = 10;
 }
 
+// RetryCondition is a kind of failure that a retry policy can cover.
+enum RetryCondition {
+  RETRY_CONDITION_UNSPECIFIED = 0;
+  // The connection to the endpoint was refused, timed out or was reset before a response.
+  RETRY_CONDITION_CONNECTION_FAILURE = 1;
+  // The endpoint answered with an HTTP status from 500 to 599.
+  RETRY_CONDITION_HTTP_5XX = 2;
+}
+
 message RetryPolicyInfo {
   int32 max_retries = 1;
+  // retry_on repeats retry_conditions as text, for agents that do not know the enum.
   repeated string retry_on = 2;
   // backoff_base_ms is the initial backoff duration in milliseconds.
   int64 backoff_base_ms = 3;
   // backoff_max_ms is the maximum backoff duration in milliseconds.
   int64 backoff_max_ms = 4;
+  // retry_conditions lists the failures to retry. Agents use it instead of retry_on when set.
+  repeated RetryCondition retry_conditions = 5;
 }
 
 message CircuitBreakerPolicyInfo {

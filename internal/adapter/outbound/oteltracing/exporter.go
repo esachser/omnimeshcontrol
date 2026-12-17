@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package oteltracing implements the outbound.TraceExporter port using the
 // OpenTelemetry Tracing SDK with W3C TraceContext propagation and optional
 // error-biased sampling (RFC-0005 §6).

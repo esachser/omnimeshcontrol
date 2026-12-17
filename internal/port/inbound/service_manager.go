@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package inbound defines the driving port interfaces — use cases exposed to
 // external actors (gRPC handlers, CLI, etc). Implementations live in internal/application/.
 package inbound

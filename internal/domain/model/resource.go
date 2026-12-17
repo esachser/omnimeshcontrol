@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package model defines the core domain entities and value objects for the
 // Omnimesh control plane. These types are pure Go with no external dependencies.
 package model

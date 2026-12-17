@@ -39,7 +39,7 @@ What follows from it. This is not legal advice:
 - [ ] E21-8 Contribution guide, code of conduct, governance, issue templates
 - [ ] E21-9 Support policy
 - [ ] E21-10 Check that Omnimesh can be used as a product name (**owner**)
-- [ ] E21-11 `GPL-3.0-or-later` notice in the README files and headers in source files (README of omnimeshcontrol done)
+- [x] E21-11 `GPL-3.0-or-later` notice in the README files and headers in source files
 
 ## Done when
 

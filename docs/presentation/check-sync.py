@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Checks that the English and pt-BR presentations have the same slides and layout."""
 import json
 import re

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package telemetrycfg loads and validates domain telemetry configuration
 // from YAML files and environment variables.
 package telemetrycfg

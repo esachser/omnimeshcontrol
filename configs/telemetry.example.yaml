@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Example observability configuration for omnimeshcontrol (RFC-0005).
 # Set OMNIMESH_TELEMETRY_CONFIG to the path of this file to enable it.
 observability:

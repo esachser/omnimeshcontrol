@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Command omnimeshctl is the Omnimesh CLI for interacting with the control plane.
 // Usage:
 //

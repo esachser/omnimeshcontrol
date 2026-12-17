@@ -59,7 +59,7 @@ What I ran: build, vet and tests of both Go projects, cross-compilation for Linu
 | Observability | Good | Dashboards and diagnosis tools missing |
 | Installation, releases | Not started | No versions or packages |
 | Enterprise documentation, examples | Not started | Good technical texts, some out of date |
-| License | Decided | GPLv3 or later in all repositories (owner decision, 2026-12-16). Source file headers still missing |
+| License | Decided | GPLv3 or later in all repositories (owner decision, 2026-12-16). Every source file has the notice |
 
 ## Priorities
 
@@ -220,7 +220,7 @@ Status values: `not started`, `in progress`, `blocked`, `done`.
 | [E18](evolutions/E18-enterprise-security.md) | not started | 0 / 10 | | | 2026-12-16 |
 | [E19](evolutions/E19-documentation.md) | not started | 0 / 10 | | | 2026-12-16 |
 | [E20](evolutions/E20-examples.md) | not started | 0 / 8 | | | 2026-12-16 |
-| [E21](evolutions/E21-releases-api-and-licensing.md) | in progress | 1 / 11 | | GPLv3 text added to all repositories | 2026-12-16 |
+| [E21](evolutions/E21-releases-api-and-licensing.md) | in progress | 2 / 11 | | GPLv3 text and source headers in all repositories; CI checks the headers in the Go repositories | 2026-12-16 |
 | [E22](evolutions/E22-performance-and-scale.md) | not started | 0 / 9 | | | 2026-12-16 |
 | [E23](evolutions/E23-zos-exploration.md) | not started | 0 / 4 | | | 2026-12-16 |
 

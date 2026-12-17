@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package telemetry provides the application-layer orchestration for
 // observability: holding telemetry ports, managing exporter shutdown, and
 // exposing connected agent scrape targets for Prometheus service discovery.

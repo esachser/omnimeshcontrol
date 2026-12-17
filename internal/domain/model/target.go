@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package model
 
 // NetworkTarget represents a distinct routing domain (an isolated network)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package service contains domain services — pure business logic that operates
 // on domain models. Domain services have no external dependencies.
 package service

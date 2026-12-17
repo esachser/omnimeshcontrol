@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 syntax = "proto3";
 
 package omnimesh.v1;

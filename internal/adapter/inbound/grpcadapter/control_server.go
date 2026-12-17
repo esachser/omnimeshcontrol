@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package grpcadapter implements the gRPC inbound adapter that drives
 // the application services via the generated protobuf service interfaces.
 package grpcadapter

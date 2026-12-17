@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Package etcdstore provides outbound adapter implementations backed by an
 // external etcd cluster. It implements ResourceStore, StateStore, and
 // NodeLivenessTracker interfaces.

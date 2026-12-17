@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Command omnimeshcontrol is the Omnimesh control plane server.
 // It connects to an external etcd cluster, wires up all application services, and
 // launches the gRPC server for both CLI and agent communication.

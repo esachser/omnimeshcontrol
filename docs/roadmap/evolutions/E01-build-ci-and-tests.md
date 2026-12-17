@@ -34,13 +34,14 @@ Not checked: race detector (no C compiler on this machine), known vulnerabilitie
 ## Tasks
 
 - [x] E01-1 Make the control plane build for Linux, macOS and Windows
-- [ ] E01-2 CI matrix for the two Go repositories (windows, linux, macos; amd64, arm64)
-- [ ] E01-3 Integration tests fail, not skip, when CI has no etcd
+- [x] E01-2 CI matrix for the two Go repositories (windows, linux, macos; amd64, arm64)
+- [x] E01-3 Integration tests fail, not skip, when CI has no etcd
 - [ ] E01-4 Shared API module; remove `replace` and the duplicate generated code
 - [ ] E01-5 Race detector, staticcheck and govulncheck as required checks
 - [ ] E01-6 Contract tests between control plane and data plane for every message field (this would have caught the retry mismatch in [E10](E10-traffic-policy-enforcement.md))
 - [ ] E01-7 End-to-end lab: Windows to Linux, Linux to Windows, allowed, denied, node lost
 - [ ] E01-8 CI build for the driver (see [E03](E03-driver-build-signing-install.md))
+- [ ] E01-9 Data plane tests wait for events instead of fixed sleeps (found when CI first ran; the ones that failed are fixed)
 
 ## Done when
 

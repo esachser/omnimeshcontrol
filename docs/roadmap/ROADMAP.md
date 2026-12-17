@@ -44,7 +44,7 @@ What I ran: build, vet and tests of both Go projects, cross-compilation for Linu
 | Area | State | Comment |
 | --- | --- | --- |
 | Architecture | Good | Clear separation (hexagonal) in both Go projects |
-| Tests | Fair | All that ran pass. Storage, gRPC client and WFP have little or none. No CI |
+| Tests | Fair | All that ran pass. Storage, gRPC client and WFP have little or none. CI in the two Go repositories |
 | Windows capture | Prototype | Works by design, with stability faults. Not signed. WinDivert as alternative |
 | Linux capture | Good base | nftables and iptables. Expensive process lookup |
 | Control plane on Linux | Compiles | Not yet run there as a whole |
@@ -200,7 +200,7 @@ Status values: `not started`, `in progress`, `blocked`, `done`.
 
 | ID | Status | Done / total | Owner | Evidence or obstacle | Updated |
 | --- | --- | --- | --- | --- | --- |
-| [E01](evolutions/E01-build-ci-and-tests.md) | in progress | 1 / 8 | | Control plane builds for Linux and macOS; `spire/dial_test.go` passes on Linux | 2026-12-16 |
+| [E01](evolutions/E01-build-ci-and-tests.md) | in progress | 3 / 9 | | `.github/workflows/ci.yml` in both Go repositories; macOS amd64 and Windows arm64 are only compiled | 2026-12-16 |
 | [E02](evolutions/E02-windows-driver-stability.md) | not started | 0 / 10 | | | 2026-12-16 |
 | [E03](evolutions/E03-driver-build-signing-install.md) | not started | 0 / 8 | | | 2026-12-16 |
 | [E04](evolutions/E04-dataplane-identity-and-tls.md) | not started | 0 / 8 | | | 2026-12-16 |

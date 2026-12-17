@@ -11,7 +11,7 @@ Based on the code as of 2026-12-15: OmnimeshCallout `4521268`, omnimeshcontrol `
 1. The driver has faults that can crash Windows ([E02](evolutions/E02-windows-driver-stability.md)).
 2. Anyone who reaches the admin port can change the whole mesh ([E05](evolutions/E05-control-plane-access-security.md)).
 3. Identity is not checked in several places, so a node can pose as another ([E04](evolutions/E04-dataplane-identity-and-tls.md), [E06](evolutions/E06-agent-identity-and-stream.md)).
-4. Two namespaces with default settings give out the same addresses ([E08](evolutions/E08-ipam-and-resource-consistency.md)).
+4. Two namespaces with default settings gave out the same addresses: fixed for new namespaces ([E08](evolutions/E08-ipam-and-resource-consistency.md)).
 
 So the order is: **make it solid, make it secure, make it durable, make it installable, and then expand** to Kubernetes and macOS. Adding platforms first would multiply the same faults.
 
@@ -47,12 +47,12 @@ What I ran: build, vet and tests of both Go projects, cross-compilation for Linu
 | Tests | Fair | All that ran pass. Storage, gRPC client and WFP have little or none. No CI |
 | Windows capture | Prototype | Works by design, with stability faults. Not signed. WinDivert as alternative |
 | Linux capture | Good base | nftables and iptables. Expensive process lookup |
-| Control plane on Linux | **Does not compile** | One Windows-only call |
+| Control plane on Linux | Compiles | Not yet run there as a whole |
 | macOS | Compiles only | Data plane without capture |
 | Kubernetes | Not started | |
 | mTLS and identity | Working, with gaps | SPIFFE and SPIRE integrated |
 | Authorization | Good | TCP and HTTP rules, default deny |
-| Balancing, split, retries | Working | Weights ignored; retry names do not match |
+| Balancing, split, retries | Working | Weights ignored; retry names aligned (E10-1) |
 | Circuit breaker, rate limit, outlier detection | **Accepted but not applied** | Configuration has no effect |
 | Storage | etcd only | Ports prepared, but with etcd ideas in them |
 | High availability | Incomplete | No leader is ever elected; watches can stop silently |
@@ -200,16 +200,16 @@ Status values: `not started`, `in progress`, `blocked`, `done`.
 
 | ID | Status | Done / total | Owner | Evidence or obstacle | Updated |
 | --- | --- | --- | --- | --- | --- |
-| [E01](evolutions/E01-build-ci-and-tests.md) | not started | 0 / 8 | | | 2026-12-16 |
+| [E01](evolutions/E01-build-ci-and-tests.md) | in progress | 1 / 8 | | Control plane builds for Linux and macOS; `spire/dial_test.go` passes on Linux | 2026-12-16 |
 | [E02](evolutions/E02-windows-driver-stability.md) | not started | 0 / 10 | | | 2026-12-16 |
 | [E03](evolutions/E03-driver-build-signing-install.md) | not started | 0 / 8 | | | 2026-12-16 |
 | [E04](evolutions/E04-dataplane-identity-and-tls.md) | not started | 0 / 8 | | | 2026-12-16 |
 | [E05](evolutions/E05-control-plane-access-security.md) | not started | 0 / 9 | | | 2026-12-16 |
-| [E06](evolutions/E06-agent-identity-and-stream.md) | not started | 0 / 8 | | | 2026-12-16 |
+| [E06](evolutions/E06-agent-identity-and-stream.md) | in progress | 1 / 8 | | `omnimeshdp` `agent/health_cache_test.go` | 2026-12-16 |
 | [E07](evolutions/E07-control-plane-reliability-and-ha.md) | not started | 0 / 8 | | | 2026-12-16 |
-| [E08](evolutions/E08-ipam-and-resource-consistency.md) | not started | 0 / 8 | | | 2026-12-16 |
+| [E08](evolutions/E08-ipam-and-resource-consistency.md) | in progress | 2 / 8 | | `etcdstore/address_uniqueness_test.go`, run against real etcd | 2026-12-16 |
 | [E09](evolutions/E09-postgres-storage.md) | not started | 0 / 11 | | | 2026-12-16 |
-| [E10](evolutions/E10-traffic-policy-enforcement.md) | not started | 0 / 10 | | | 2026-12-16 |
+| [E10](evolutions/E10-traffic-policy-enforcement.md) | in progress | 1 / 10 | | `retry_contract_test.go` in both Go repositories | 2026-12-16 |
 | [E11](evolutions/E11-linux-interception.md) | not started | 0 / 7 | | | 2026-12-16 |
 | [E12](evolutions/E12-kubernetes.md) | not started | 0 / 13 | | | 2026-12-16 |
 | [E13](evolutions/E13-macos.md) | not started | 0 / 8 | | | 2026-12-16 |

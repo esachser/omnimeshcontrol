@@ -36,7 +36,7 @@ All from reading the code.
 - [ ] E06-3 One sender and one queue per stream (2, 5)
 - [ ] E06-4 Versioned snapshot and updates, with acknowledgement (3)
 - [ ] E06-5 Check that the stream is still current on cleanup (4)
-- [ ] E06-6 Fix the health cache (6)
+- [x] E06-6 Fix the health cache (6)
 - [ ] E06-7 Backoff with jitter, and a snapshot on disk (7)
 - [ ] E06-8 Race tests with 1,000 simulated agents that connect and drop
 

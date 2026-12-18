@@ -12,7 +12,7 @@ The agent asks SPIRE for the certificate of the calling process and opens an mTL
 
 ## What is incorrect
 
-All from reading the code. Only findings 1, 2 and 5 were reproduced, in tests.
+All from reading the code. Only findings 1, 2, 5, 6 and 7 were reproduced, in tests.
 
 | # | Finding | Where | Consequence |
 | --- | --- | --- | --- |
@@ -21,8 +21,8 @@ All from reading the code. Only findings 1, 2 and 5 were reproduced, in tests.
 | 3 | The client accepts any certificate of the trust domain as the destination. | `delegated_provider.go` | Any workload with a certificate can pose as a destination node |
 | 4 | With no bundle source, `InsecureSkipVerify` is set. | same | The server is not verified at all |
 | 5 | If server TLS cannot be set up, the error is swallowed and the server can run in clear text, where the caller identity is read from a plain header. | `orchestrator.go`, `hbone/server.go` | Spoofable identity. The engine denies unverified callers by default when SPIRE is on, which limits the damage. Fixed in E04-4: the agent no longer starts |
-| 6 | When the service id is missing or unknown, the server dials the address given by the caller. | `hbone/server.go` | With a policy that allows any destination, or in permissive or dry-run mode, the node becomes an open relay. Strict mode without such a policy denies it |
-| 7 | Port rules use the port that the **caller claims** in `x-omnimesh-real-dest`, while the connection goes to the registered service port. | same | `destinationPorts` restrictions can be bypassed |
+| 6 | When the service id is missing or unknown, the server dials the address given by the caller. | `hbone/server.go` | With a policy that allows any destination, or in permissive or dry-run mode, the node becomes an open relay. Strict mode without such a policy denies it. Fixed in E04-5 |
+| 7 | Port rules use the port that the **caller claims** in `x-omnimesh-real-dest`, while the connection goes to the registered service port. | same | `destinationPorts` restrictions can be bypassed. Fixed in E04-5 |
 | 8 | A policy with action `DRY_RUN` **allows** traffic that default deny would have blocked. | `authz/engine.go`, step 6 | Adding a policy "just to log" can open access. It may be intended, but must be decided and documented |
 | 9 | If the driver is absent, startup logs success and the error only appears later in the log. | `orchestrator.go`, WFP `Run` | Services look protected but are not |
 
@@ -41,7 +41,7 @@ All from reading the code. Only findings 1, 2 and 5 were reproduced, in tests.
 - [x] E04-2 Fix and prune the certificate cache (2)
 - [ ] E04-3 Verify the destination node's identity (3, 4), and add the expected identity to the key of the TLS client cache; needs [E06](E06-agent-identity-and-stream.md)
 - [x] E04-4 Fail closed on TLS and SPIRE errors, with one explicit development flag (5)
-- [ ] E04-5 Remove dialing by header (6) and authorize on the dialed port (7)
+- [x] E04-5 Remove dialing by header (6) and authorize on the dialed port (7)
 - [ ] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Recommendation: log only, never change the result
 - [ ] E04-7 Report ready only when interception is active (9)
 - [ ] E04-8 Negative tests: wrong identity, expired certificate, foreign trust domain, forged headers

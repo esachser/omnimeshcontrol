@@ -12,7 +12,7 @@ The agent asks SPIRE for the certificate of the calling process and opens an mTL
 
 ## What is incorrect
 
-All from reading the code. Only findings 1, 2, 5, 6 and 7 were reproduced, in tests.
+All from reading the code. Findings 1, 2, 5, 6, 7 and 9 were reproduced, in tests.
 
 | # | Finding | Where | Consequence |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ All from reading the code. Only findings 1, 2, 5, 6 and 7 were reproduced, in te
 | 6 | When the service id is missing or unknown, the server dials the address given by the caller. | `hbone/server.go` | With a policy that allows any destination, or in permissive or dry-run mode, the node becomes an open relay. Strict mode without such a policy denies it. Fixed in E04-5 |
 | 7 | Port rules use the port that the **caller claims** in `x-omnimesh-real-dest`, while the connection goes to the registered service port. | same | `destinationPorts` restrictions can be bypassed. Fixed in E04-5 |
 | 8 | A policy with action `DRY_RUN` **allows** traffic that default deny would have blocked. | `authz/engine.go`, step 6 | Adding a policy "just to log" can open access. It may be intended, but must be decided and documented |
-| 9 | If the driver is absent, startup logs success and the error only appears later in the log. | `orchestrator.go`, WFP `Run` | Services look protected but are not |
+| 9 | If the driver is absent, startup logs success and the error only appears later in the log. | `orchestrator.go`, WFP `Run` | Services look protected but are not. Fixed in E04-7: startup waits for capture, and `/readyz` reports it |
 
 ## Proposal
 
@@ -42,8 +42,8 @@ All from reading the code. Only findings 1, 2, 5, 6 and 7 were reproduced, in te
 - [ ] E04-3 Verify the destination node's identity (3, 4), and add the expected identity to the key of the TLS client cache; needs [E06](E06-agent-identity-and-stream.md)
 - [x] E04-4 Fail closed on TLS and SPIRE errors, with one explicit development flag (5)
 - [x] E04-5 Remove dialing by header (6) and authorize on the dialed port (7)
-- [ ] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Recommendation: log only, never change the result
-- [ ] E04-7 Report ready only when interception is active (9)
+- [ ] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Decided on 2026-12-18: log only, never change the result
+- [x] E04-7 Report ready only when interception is active (9)
 - [ ] E04-8 Negative tests: wrong identity, expired certificate, foreign trust domain, forged headers
 
 ## Done when

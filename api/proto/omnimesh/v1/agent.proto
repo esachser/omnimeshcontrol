@@ -233,7 +233,9 @@ message TrafficRouteInfo {
 message AuthzPolicyInfo {
   string name = 1;
   string namespace = 2;
-  string action = 3; // "ALLOW", "DENY", "DRY_RUN"
+  // action is "ALLOW" or "DENY". "DRY_RUN" is accepted from older control planes and
+  // means a DENY policy with dry_run set.
+  string action = 3;
   SelectorInfo source = 4;
   SelectorInfo destination = 5;
   repeated int32 destination_ports = 6;
@@ -242,6 +244,9 @@ message AuthzPolicyInfo {
   string valid_from = 8;
   // valid_until is an optional RFC 3339 UTC timestamp when the policy expires.
   string valid_until = 9;
+  // dry_run marks a policy under test: agents log where enforcing it would change
+  // the decision, but it never changes traffic.
+  bool dry_run = 10;
 }
 
 message SelectorInfo {

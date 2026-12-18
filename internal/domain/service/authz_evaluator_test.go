@@ -145,3 +145,34 @@ func TestAuthzEvaluator_Evaluate(t *testing.T) {
 		})
 	}
 }
+
+// Dry-run policies are under test, so the control plane ignores them when it decides.
+func TestAuthzEvaluator_IgnoresDryRunPolicies(t *testing.T) {
+	e := NewAuthzEvaluator()
+	orders := model.ServiceID{Namespace: "prod", Name: "orders"}
+	payments := model.ServiceID{Namespace: "prod", Name: "payments"}
+	policy := func(action model.PolicyAction, dryRun bool) model.AuthorizationPolicy {
+		return model.AuthorizationPolicy{
+			Name: "p", Namespace: "prod", Action: action, DryRun: dryRun,
+			Source:      model.PolicySelector{Namespace: "prod", Name: "orders"},
+			Destination: model.PolicySelector{Namespace: "prod", Name: "payments"},
+		}
+	}
+	allow := policy(model.PolicyActionAllow, false)
+
+	tests := []struct {
+		name     string
+		policies []model.AuthorizationPolicy
+		want     EvaluateResult
+	}{
+		{"flagged allow does not allow", []model.AuthorizationPolicy{policy(model.PolicyActionAllow, true)}, EvaluateResultDeny},
+		{"flagged deny does not deny", []model.AuthorizationPolicy{allow, policy(model.PolicyActionDeny, true)}, EvaluateResultAllow},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := e.Evaluate(orders, payments, tt.policies); got != tt.want {
+				t.Errorf("Evaluate() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

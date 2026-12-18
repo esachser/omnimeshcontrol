@@ -604,7 +604,7 @@ func TestScopeToProto_IncludesFullAuthzPolicies(t *testing.T) {
 
 	assertProto := func(t *testing.T, info *omnimeshv1.AuthzPolicyInfo) {
 		t.Helper()
-		if info.Name != "order-to-payment" || info.Namespace != "production" || info.Action != "DRY_RUN" {
+		if info.Name != "order-to-payment" || info.Namespace != "production" || info.Action != "DENY" || !info.DryRun {
 			t.Fatalf("unexpected header fields: %+v", info)
 		}
 		if info.Source.SpiffeId != policy.Source.SpiffeID || info.Source.TrustDomain != "omnimesh.local" || info.Source.Labels["version"] != "v1" {

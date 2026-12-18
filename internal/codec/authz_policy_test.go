@@ -17,7 +17,8 @@ func TestAuthzPolicySpec_FullRoundTrip(t *testing.T) {
 	original := &model.AuthorizationPolicy{
 		Name:      "order-to-payment-rich",
 		Namespace: "production",
-		Action:    model.PolicyActionDryRun,
+		Action:    model.PolicyActionDeny,
+		DryRun:    true,
 		Source: model.PolicySelector{
 			Namespace:   "production",
 			Name:        "order-service",
@@ -101,8 +102,8 @@ func TestAuthzPolicySpec_SnakeCaseAliasesAndMinimal(t *testing.T) {
 		if err != nil {
 			t.Fatalf("DecodeAuthzPolicySpec() error = %v", err)
 		}
-		if p.Action != model.PolicyActionDryRun {
-			t.Errorf("Action = %v, want DRY_RUN", p.Action)
+		if p.Action != model.PolicyActionDeny || !p.DryRun {
+			t.Errorf("Action = %v, DryRun = %v; want the legacy DRY_RUN read as DENY with DryRun", p.Action, p.DryRun)
 		}
 		if p.Source.SpiffeID != "spiffe://omnimesh.local/ns/prod/sa/orders" {
 			t.Errorf("Source.SpiffeID = %q", p.Source.SpiffeID)

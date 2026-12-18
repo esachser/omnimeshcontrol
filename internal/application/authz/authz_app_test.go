@@ -108,7 +108,8 @@ func TestAuthzAppService_CreateUpdateGetList_RichFields(t *testing.T) {
 	policy := &model.AuthorizationPolicy{
 		Name:      "rich-policy",
 		Namespace: "production",
-		Action:    model.PolicyActionDryRun,
+		Action:    model.PolicyActionDeny,
+		DryRun:    true,
 		Source: model.PolicySelector{
 			Namespace:   "production",
 			Name:        "order-service",
@@ -166,5 +167,48 @@ func TestAuthzAppService_CreateUpdateGetList_RichFields(t *testing.T) {
 	}
 	if len(list) != 1 || list[0].Action != model.PolicyActionAllow || len(list[0].DestinationPorts) != 1 || list[0].DestinationPorts[0] != 8443 {
 		t.Fatalf("unexpected List() result: %+v", list)
+	}
+}
+
+// A dry-run ALLOW must not let the source reach the destination before it is enforced.
+func TestAuthzAppService_DryRunAllowAddsNoDependency(t *testing.T) {
+	ctx := context.Background()
+	source := model.ServiceID{Namespace: "production", Name: "order-service"}
+	tests := []struct {
+		name     string
+		dryRun   bool
+		wantDeps int
+	}{
+		{"enforced allow adds a dependency", false, 1},
+		{"dry-run allow adds none", true, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			depStore := apptest.NewMockDependencyStore()
+			app := NewAuthzAppService(apptest.NewMockResourceStore(), depStore, domainservice.NewAuthzEvaluator(), nil)
+			policy := &model.AuthorizationPolicy{
+				Name: "allow-order-to-payment", Namespace: "production",
+				Action: model.PolicyActionAllow, DryRun: tt.dryRun,
+				Source:      model.PolicySelector{Namespace: "production", Name: "order-service"},
+				Destination: model.PolicySelector{Namespace: "production", Name: "payment-service"},
+			}
+			if err := app.Create(ctx, policy); err != nil {
+				t.Fatalf("Create() error = %v", err)
+			}
+			if err := app.Update(ctx, policy); err != nil {
+				t.Fatalf("Update() error = %v", err)
+			}
+			deps, err := depStore.GetDependencies(ctx, source)
+			got := 0
+			if err == nil && deps != nil {
+				got = len(deps.Dependencies)
+			}
+			if got != tt.wantDeps {
+				t.Errorf("order-service has %d dependencies, want %d", got, tt.wantDeps)
+			}
+			if allowed, err := app.Evaluate(ctx, source, model.ServiceID{Namespace: "production", Name: "payment-service"}); err != nil || allowed == tt.dryRun {
+				t.Errorf("Evaluate() = %v, %v; want %v", allowed, err, !tt.dryRun)
+			}
+		})
 	}
 }

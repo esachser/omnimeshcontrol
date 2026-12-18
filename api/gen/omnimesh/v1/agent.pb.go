@@ -1874,18 +1874,23 @@ func (x *TrafficRouteInfo) GetWeight() int32 {
 }
 
 type AuthzPolicyInfo struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Namespace        string                 `protobuf:"bytes,2,opt,name=namespace,proto3" json:"namespace,omitempty"`
-	Action           string                 `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"` // "ALLOW", "DENY", "DRY_RUN"
-	Source           *SelectorInfo          `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
-	Destination      *SelectorInfo          `protobuf:"bytes,5,opt,name=destination,proto3" json:"destination,omitempty"`
-	DestinationPorts []int32                `protobuf:"varint,6,rep,packed,name=destination_ports,json=destinationPorts,proto3" json:"destination_ports,omitempty"`
-	Rules            []*AuthzRuleInfo       `protobuf:"bytes,7,rep,name=rules,proto3" json:"rules,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Name      string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Namespace string                 `protobuf:"bytes,2,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	// action is "ALLOW" or "DENY". "DRY_RUN" is accepted from older control planes and
+	// means a DENY policy with dry_run set.
+	Action           string           `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
+	Source           *SelectorInfo    `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
+	Destination      *SelectorInfo    `protobuf:"bytes,5,opt,name=destination,proto3" json:"destination,omitempty"`
+	DestinationPorts []int32          `protobuf:"varint,6,rep,packed,name=destination_ports,json=destinationPorts,proto3" json:"destination_ports,omitempty"`
+	Rules            []*AuthzRuleInfo `protobuf:"bytes,7,rep,name=rules,proto3" json:"rules,omitempty"`
 	// valid_from is an optional RFC 3339 UTC timestamp when the policy becomes active.
 	ValidFrom string `protobuf:"bytes,8,opt,name=valid_from,json=validFrom,proto3" json:"valid_from,omitempty"`
 	// valid_until is an optional RFC 3339 UTC timestamp when the policy expires.
-	ValidUntil    string `protobuf:"bytes,9,opt,name=valid_until,json=validUntil,proto3" json:"valid_until,omitempty"`
+	ValidUntil string `protobuf:"bytes,9,opt,name=valid_until,json=validUntil,proto3" json:"valid_until,omitempty"`
+	// dry_run marks a policy under test: agents log where enforcing it would change
+	// the decision, but it never changes traffic.
+	DryRun        bool `protobuf:"varint,10,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1981,6 +1986,13 @@ func (x *AuthzPolicyInfo) GetValidUntil() string {
 		return x.ValidUntil
 	}
 	return ""
+}
+
+func (x *AuthzPolicyInfo) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
 }
 
 type SelectorInfo struct {
@@ -2464,7 +2476,7 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"v\n" +
 	"\x10TrafficRouteInfo\x12J\n" +
 	"\vdestination\x18\x01 \x01(\v2(.omnimesh.v1.TrafficRouteDestinationInfoR\vdestination\x12\x16\n" +
-	"\x06weight\x18\x02 \x01(\x05R\x06weight\"\xea\x02\n" +
+	"\x06weight\x18\x02 \x01(\x05R\x06weight\"\x83\x03\n" +
 	"\x0fAuthzPolicyInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
 	"\tnamespace\x18\x02 \x01(\tR\tnamespace\x12\x16\n" +
@@ -2476,7 +2488,9 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"valid_from\x18\b \x01(\tR\tvalidFrom\x12\x1f\n" +
 	"\vvalid_until\x18\t \x01(\tR\n" +
-	"validUntil\"\xfa\x01\n" +
+	"validUntil\x12\x17\n" +
+	"\adry_run\x18\n" +
+	" \x01(\bR\x06dryRun\"\xfa\x01\n" +
 	"\fSelectorInfo\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12=\n" +

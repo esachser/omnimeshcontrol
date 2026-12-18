@@ -16,7 +16,8 @@ const (
 	PolicyActionAllow PolicyAction = iota
 	// PolicyActionDeny explicitly denies traffic matching the policy.
 	PolicyActionDeny
-	// PolicyActionDryRun logs matching traffic decisions without enforcing them.
+	// PolicyActionDryRun is the legacy "DRY_RUN" action. It is read as a DENY policy
+	// with DryRun set (see NormalizeDryRun) and is never stored or sent.
 	PolicyActionDryRun
 )
 
@@ -68,6 +69,23 @@ type AuthorizationPolicy struct {
 	ValidFrom *time.Time
 	// ValidUntil is the optional exclusive timestamp when the policy expires.
 	ValidUntil *time.Time
+	// DryRun marks a policy under test. Agents log where enforcing it would change
+	// their decision, but it never changes traffic or service dependencies.
+	DryRun bool
+}
+
+// Enforced reports whether the policy takes effect on traffic, that is, whether it
+// is not a dry-run policy.
+func (p *AuthorizationPolicy) Enforced() bool {
+	return !p.DryRun
+}
+
+// NormalizeDryRun rewrites the legacy DRY_RUN action as a DENY policy with DryRun set.
+func (p *AuthorizationPolicy) NormalizeDryRun() {
+	if p.Action == PolicyActionDryRun {
+		p.Action = PolicyActionDeny
+		p.DryRun = true
+	}
 }
 
 // AuthzRule defines an L7 authorization rule (either HTTP or gRPC).

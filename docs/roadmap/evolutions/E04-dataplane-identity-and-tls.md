@@ -25,6 +25,7 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 | 7 | Port rules use the port that the **caller claims** in `x-omnimesh-real-dest`, while the connection goes to the registered service port. | same | `destinationPorts` restrictions can be bypassed. Fixed in E04-5 |
 | 8 | A policy with action `DRY_RUN` **allows** traffic that default deny would have blocked. | `authz/engine.go`, step 6 | Adding a policy "just to log" can open access. It may be intended, but must be decided and documented. Decided and fixed in E04-6: it only logs |
 | 9 | If the driver is absent, startup logs success and the error only appears later in the log. | `orchestrator.go`, WFP `Run` | Services look protected but are not. Fixed in E04-7: startup waits for capture, and `/readyz` reports it |
+| 10 | The source node is read from `x-omnimesh-source-node`, which the caller writes and the receiver cannot verify. | `hbone/server.go`, `authz/engine.go` | Any instance of a service can pass a rule that selects source instances by label, by naming another node, an unknown node or none. Labels of another service cannot be borrowed. Found by the E04-8 tests and documented in the specs |
 
 ## Proposal
 
@@ -44,8 +45,9 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 - [x] E04-5 Remove dialing by header (6) and authorize on the dialed port (7)
 - [x] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Decided on 2026-12-18: log only, never change the result
 - [x] E04-7 Report ready only when interception is active (9)
-- [ ] E04-8 Negative tests: wrong identity, expired certificate, foreign trust domain, forged headers
+- [x] E04-8 Negative tests: wrong identity, expired certificate, foreign trust domain, forged headers. They found finding 10
 - [x] E04-9 Make dry run a flag on any `ALLOW` or `DENY` policy instead of a third action, so both new deny rules and new allow rules can be tested before they are enforced. The agent evaluates a shadow decision with the flagged policies and logs where it differs from the real one. A flagged policy never changes traffic or the dependency graph. The `DRY_RUN` action stays accepted and means a flagged `DENY`. Touches the API, the control plane, `omnimeshctl` and the agent
+- [ ] E04-10 Verify the source node of a tunnel (10), so source label rules hold between instances of one service; needs a node identity from [E06](E06-agent-identity-and-stream.md)
 
 ## Done when
 

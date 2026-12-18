@@ -45,7 +45,7 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 - [x] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Decided on 2026-12-18: log only, never change the result
 - [x] E04-7 Report ready only when interception is active (9)
 - [ ] E04-8 Negative tests: wrong identity, expired certificate, foreign trust domain, forged headers
-- [ ] E04-9 Make dry run a flag on any `ALLOW` or `DENY` policy instead of a third action, so both new deny rules and new allow rules can be tested before they are enforced. The agent evaluates a shadow decision with the flagged policies and logs where it differs from the real one. A flagged policy never changes traffic or the dependency graph. The `DRY_RUN` action stays accepted and means a flagged `DENY`. Touches the API, the control plane, `omnimeshctl` and the agent
+- [x] E04-9 Make dry run a flag on any `ALLOW` or `DENY` policy instead of a third action, so both new deny rules and new allow rules can be tested before they are enforced. The agent evaluates a shadow decision with the flagged policies and logs where it differs from the real one. A flagged policy never changes traffic or the dependency graph. The `DRY_RUN` action stays accepted and means a flagged `DENY`. Touches the API, the control plane, `omnimeshctl` and the agent
 
 ## Done when
 

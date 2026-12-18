@@ -203,7 +203,7 @@ Status values: `not started`, `in progress`, `blocked`, `done`.
 | [E01](evolutions/E01-build-ci-and-tests.md) | in progress | 3 / 9 | | `.github/workflows/ci.yml` in both Go repositories; macOS amd64 and Windows arm64 are only compiled | 2026-12-16 |
 | [E02](evolutions/E02-windows-driver-stability.md) | in progress | 3 / 10 | | Ordered teardown and safe filter context, tested under load in a virtual machine with Driver Verifier on | 2026-12-17 |
 | [E03](evolutions/E03-driver-build-signing-install.md) | not started | 0 / 8 | | | 2026-12-16 |
-| [E04](evolutions/E04-dataplane-identity-and-tls.md) | in progress | 2 / 8 | | TLS clients are cached by certificate, and certificates by process id and start time, so identities cannot mix | 2026-12-17 |
+| [E04](evolutions/E04-dataplane-identity-and-tls.md) | in progress | 3 / 8 | | Identities cannot mix, and with SPIRE on the agent stops rather than run without mTLS | 2026-12-17 |
 | [E05](evolutions/E05-control-plane-access-security.md) | in progress | 2 / 9 | | Admin API only on the local machine by default; startup refuses addresses that would drop the agents' mTLS | 2026-12-17 |
 | [E06](evolutions/E06-agent-identity-and-stream.md) | in progress | 1 / 8 | | `omnimeshdp` `agent/health_cache_test.go` | 2026-12-16 |
 | [E07](evolutions/E07-control-plane-reliability-and-ha.md) | not started | 0 / 8 | | | 2026-12-16 |

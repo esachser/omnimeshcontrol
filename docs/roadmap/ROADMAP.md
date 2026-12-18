@@ -203,7 +203,7 @@ Status values: `not started`, `in progress`, `blocked`, `done`.
 | [E01](evolutions/E01-build-ci-and-tests.md) | in progress | 3 / 9 | | `.github/workflows/ci.yml` in both Go repositories; macOS amd64 and Windows arm64 are only compiled | 2026-12-16 |
 | [E02](evolutions/E02-windows-driver-stability.md) | in progress | 3 / 10 | | Ordered teardown and safe filter context, tested under load in a virtual machine with Driver Verifier on | 2026-12-17 |
 | [E03](evolutions/E03-driver-build-signing-install.md) | not started | 0 / 8 | | | 2026-12-16 |
-| [E04](evolutions/E04-dataplane-identity-and-tls.md) | in progress | 5 / 8 | | Identities cannot mix, the agent stops rather than run without mTLS or capture, and it dials only its registered services | 2026-12-17 |
+| [E04](evolutions/E04-dataplane-identity-and-tls.md) | in progress | 6 / 9 | | Identities cannot mix, the agent stops rather than run without mTLS or capture, dials only its registered services, and `DRY_RUN` policies only log | 2026-12-17 |
 | [E05](evolutions/E05-control-plane-access-security.md) | in progress | 2 / 9 | | Admin API only on the local machine by default; startup refuses addresses that would drop the agents' mTLS | 2026-12-17 |
 | [E06](evolutions/E06-agent-identity-and-stream.md) | in progress | 1 / 8 | | `omnimeshdp` `agent/health_cache_test.go` | 2026-12-16 |
 | [E07](evolutions/E07-control-plane-reliability-and-ha.md) | not started | 0 / 8 | | | 2026-12-16 |
@@ -232,7 +232,7 @@ If more people join, the same ids can become issues, with one GitHub milestone f
 | --- | --- | --- | --- |
 | 1 | License | **Decided 2026-12-16: GPLv3 or later, everywhere** | done |
 | 2 | Legal entity for the Microsoft and Apple accounts | Start now; it depends on third parties | 0.1 |
-| 3 | Does a `DRY_RUN` policy allow traffic? | No, only log | 0.2 |
+| 3 | Does a `DRY_RUN` policy allow traffic? | **Decided 2026-12-18: no, it only logs.** Dry run becomes a flag on any policy (E04-9) | done |
 | 4 | Default storage | PostgreSQL outside Kubernetes, support both | 0.3 |
 | 5 | Meaning of the SPIFFE ID in Kubernetes | Service account | 0.5 |
 | 6 | Identity source on macOS | Decide after a prototype | 0.6 |

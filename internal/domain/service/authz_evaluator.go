@@ -45,7 +45,7 @@ func (e *AuthzEvaluator) Evaluate(
 	// Step 1: Check DENY policies first.
 	for i := range policies {
 		p := &policies[i]
-		if p.Action == model.PolicyActionDeny && e.matches(p, source, destination) {
+		if p.Action == model.PolicyActionDeny && p.Enforced() && e.matches(p, source, destination) {
 			return EvaluateResultDeny
 		}
 	}
@@ -53,7 +53,7 @@ func (e *AuthzEvaluator) Evaluate(
 	// Step 2: Check ALLOW policies.
 	for i := range policies {
 		p := &policies[i]
-		if p.Action == model.PolicyActionAllow && e.matches(p, source, destination) {
+		if p.Action == model.PolicyActionAllow && p.Enforced() && e.matches(p, source, destination) {
 			return EvaluateResultAllow
 		}
 	}

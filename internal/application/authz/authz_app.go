@@ -81,7 +81,8 @@ func (s *AuthzAppService) Create(ctx context.Context, policy *model.Authorizatio
 		return fmt.Errorf("authz create: %w", err)
 	}
 
-	if policy.Action == model.PolicyActionAllow && s.depStore != nil {
+	// A dry-run ALLOW is under test, so it must not let anyone reach new services yet.
+	if policy.Action == model.PolicyActionAllow && policy.Enforced() && s.depStore != nil {
 		if err := s.updateDependencies(ctx, policy); err != nil {
 			s.logger.Warn("failed to update dependencies for authz policy",
 				"name", policy.Name, "error", err)
@@ -92,6 +93,7 @@ func (s *AuthzAppService) Create(ctx context.Context, policy *model.Authorizatio
 		"name", policy.Name,
 		"namespace", policy.Namespace,
 		"action", policy.Action,
+		"dryRun", policy.DryRun,
 	)
 	return nil
 }
@@ -118,7 +120,7 @@ func (s *AuthzAppService) Update(ctx context.Context, policy *model.Authorizatio
 		return fmt.Errorf("authz update: %w", err)
 	}
 
-	if policy.Action == model.PolicyActionAllow && s.depStore != nil {
+	if policy.Action == model.PolicyActionAllow && policy.Enforced() && s.depStore != nil {
 		if err := s.updateDependencies(ctx, policy); err != nil {
 			s.logger.Warn("failed to update dependencies for authz policy",
 				"name", policy.Name, "error", err)

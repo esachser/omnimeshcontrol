@@ -635,10 +635,12 @@ func endpointHealthToProto(h model.EndpointHealth) *omnimeshv1.EndpointHealthInf
 }
 
 func authzPolicyToAgentProto(policy model.AuthorizationPolicy) *omnimeshv1.AuthzPolicyInfo {
+	policy.NormalizeDryRun()
 	info := &omnimeshv1.AuthzPolicyInfo{
 		Namespace:   policy.Namespace,
 		Name:        policy.Name,
 		Action:      policy.Action.String(),
+		DryRun:      policy.DryRun,
 		Source:      selectorToAgentProto(policy.Source),
 		Destination: selectorToAgentProto(policy.Destination),
 	}

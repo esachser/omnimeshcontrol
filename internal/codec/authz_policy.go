@@ -51,6 +51,8 @@ type authzPolicySpec struct {
 	ValidFromSnake        string            `json:"valid_from,omitempty"`
 	ValidUntil            string            `json:"validUntil,omitempty"`
 	ValidUntilSnake       string            `json:"valid_until,omitempty"`
+	DryRun                bool              `json:"dryRun,omitempty"`
+	DryRunSnake           bool              `json:"dry_run,omitempty"`
 }
 
 // AuthzPolicyToResource converts an AuthorizationPolicy into a Resource envelope.
@@ -106,6 +108,11 @@ func EncodeAuthzPolicySpec(policy *model.AuthorizationPolicy) ([]byte, error) {
 			TrustDomain: policy.Destination.TrustDomain,
 		},
 		DestinationPorts: append([]int(nil), policy.DestinationPorts...),
+		DryRun:           policy.DryRun,
+	}
+	if policy.Action == model.PolicyActionDryRun {
+		spec.Action = model.PolicyActionDeny.String()
+		spec.DryRun = true
 	}
 
 	for _, r := range policy.Rules {
@@ -223,7 +230,7 @@ func DecodeAuthzPolicySpec(specJSON []byte, name, namespace string) (*model.Auth
 		}
 	}
 
-	return &model.AuthorizationPolicy{
+	policy := &model.AuthorizationPolicy{
 		Name:             name,
 		Namespace:        namespace,
 		Action:           action,
@@ -233,7 +240,10 @@ func DecodeAuthzPolicySpec(specJSON []byte, name, namespace string) (*model.Auth
 		Rules:            rules,
 		ValidFrom:        validFrom,
 		ValidUntil:       validUntil,
-	}, nil
+		DryRun:           spec.DryRun || spec.DryRunSnake,
+	}
+	policy.NormalizeDryRun()
+	return policy, nil
 }
 
 func decodeSelectorSpec(role string, s authzSelectorSpec) (model.PolicySelector, error) {

@@ -277,7 +277,7 @@ func TestControlPlaneServer_ApplyGetListAuthorizationPolicy_FullSpec(t *testing.
 	if err != nil {
 		t.Fatalf("decode apply response spec: %v", err)
 	}
-	if gotApply.Action != model.PolicyActionDryRun ||
+	if gotApply.Action != model.PolicyActionDeny || !gotApply.DryRun ||
 		gotApply.Source.SpiffeID != "spiffe://omnimesh.local/ns/production/sa/order-service" ||
 		gotApply.Source.Labels["tier"] != "app" ||
 		gotApply.Destination.Labels["pci"] != "true" ||

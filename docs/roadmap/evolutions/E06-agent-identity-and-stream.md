@@ -40,7 +40,7 @@ All from reading the code.
 - [x] E06-6 Fix the health cache (6)
 - [ ] E06-7 Backoff with jitter, and a snapshot on disk (7)
 - [ ] E06-8 Race tests with 1,000 simulated agents that connect and drop
-- [x] E06-9 Use only selectors that SPIRE produces: default Windows selector `windows:service_name:<service>`, and the control plane refuses unknown `windows:` and `unix:` selector kinds at startup and when it registers a service in SPIRE (8)
+- [x] E06-9 Use only selectors that SPIRE produces: no built-in default selector (each service declares its own, with an optional operator fallback), and the control plane refuses unknown `windows:` and `unix:` selector kinds at startup and when it registers a service in SPIRE (8)
 
 ## Done when
 

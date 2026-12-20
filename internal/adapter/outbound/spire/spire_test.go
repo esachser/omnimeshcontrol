@@ -4,6 +4,7 @@ package spire
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/esachser/omnimeshcontrol/internal/domain"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
 	entryv1 "github.com/spiffe/spire-api-sdk/proto/spire/api/server/entry/v1"
 	spiretypes "github.com/spiffe/spire-api-sdk/proto/spire/api/types"
@@ -1262,5 +1264,36 @@ func TestNewIdentityManager_RejectsUnknownSelector(t *testing.T) {
 	}, nil)
 	if err == nil || !strings.Contains(err.Error(), "process-name") {
 		t.Fatalf("NewIdentityManager() error = %v, want a process-name selector error", err)
+	}
+}
+
+func TestRegisterWorkload_NoSelectorsIsRefused(t *testing.T) {
+	// No built-in default: a service without selectorSets and without an
+	// operator fallback must be refused, not given a guessed entry.
+	mgr := &SpireIdentityManager{
+		cfg: Config{
+			TrustDomain: "omnimesh.local",
+			ParentIDs:   []string{"spiffe://omnimesh.local/agents/dev-agent"},
+		},
+		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	err := mgr.RegisterWorkload(context.Background(), model.ServiceIdentity{
+		ServiceID: model.ServiceID{Namespace: "prod", Name: "orders"},
+	})
+	if !errors.Is(err, domain.ErrInvalidSelectors) {
+		t.Fatalf("RegisterWorkload() error = %v, want domain.ErrInvalidSelectors", err)
+	}
+}
+
+func TestNewIdentityManager_NoFallbackSelectorsIsAllowed(t *testing.T) {
+	// The fallback is optional, so its absence must not fail validation. The
+	// dial then fails because nothing listens on the address.
+	_, err := NewIdentityManager(Config{
+		ServerAddr:  "tcp://127.0.0.1:1",
+		TrustDomain: "omnimesh.local",
+		ParentIDs:   []string{"spiffe://omnimesh.local/agents/agent-1"},
+	}, nil)
+	if err != nil && strings.Contains(err.Error(), "selector") {
+		t.Fatalf("NewIdentityManager() error = %v, want no selector error", err)
 	}
 }

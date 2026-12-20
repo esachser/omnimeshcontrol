@@ -17,6 +17,7 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/esachser/omnimeshcontrol/internal/domain"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
 	"github.com/esachser/omnimeshcontrol/internal/port/outbound"
 	"github.com/spiffe/go-spiffe/v2/spiffeid"
@@ -82,9 +83,6 @@ func NewIdentityManager(cfg Config, logger *slog.Logger) (*SpireIdentityManager,
 	if len(cfg.ParentIDs) == 0 {
 		return nil, fmt.Errorf("spire config: at least one ParentID is required")
 	}
-	if len(cfg.SelectorSets) == 0 && len(cfg.Selectors) == 0 {
-		return nil, fmt.Errorf("spire config: at least one workload selector is required")
-	}
 	for _, set := range cfg.effectiveSelectorSets() {
 		for _, sel := range set {
 			if err := checkSelectorKind(sel); err != nil {
@@ -140,6 +138,10 @@ func (m *SpireIdentityManager) RegisterWorkload(ctx context.Context, identity mo
 	selectorSetTemplates := identity.EffectiveSelectorSets()
 	if len(selectorSetTemplates) == 0 {
 		selectorSetTemplates = m.cfg.effectiveSelectorSets()
+	}
+	if len(selectorSetTemplates) == 0 {
+		return fmt.Errorf("register workload: %w: service %s declares no selectorSets and no OMNIMESH_SPIRE_SELECTOR_SETS fallback is configured",
+			domain.ErrInvalidSelectors, identity.ServiceID)
 	}
 
 	resolvedSets, err := m.resolveSelectorSets(identity.ServiceID.Name, identity.ServiceID.Namespace, selectorSetTemplates)

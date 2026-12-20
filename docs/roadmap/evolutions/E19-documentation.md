@@ -18,7 +18,7 @@ Incorrect today:
 | RFC-0002 | Embedded etcd, while the code uses an external one |
 | Control plane README | Lists circuit breaking, rate limits and outlier detection as enforced; the retry example uses a name that does not work; wrong Go version |
 | All six RFCs | Still "Draft", including implemented ones |
-| Data plane and control plane licenses | Missing or placeholder; fixed on 2026-12-16 with the GPLv3 text |
+| Data plane and control plane licenses | Missing or placeholder; fixed on 2026-12-16 with the GPLv3 text. Changing to AGPLv3 (E21-12) |
 
 ## Target structure
 

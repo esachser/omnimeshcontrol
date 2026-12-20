@@ -59,7 +59,7 @@ What I ran: build, vet and tests of both Go projects, cross-compilation for Linu
 | Observability | Good | Dashboards and diagnosis tools missing |
 | Installation, releases | Not started | No versions or packages |
 | Enterprise documentation, examples | Not started | Good technical texts, some out of date |
-| License | Decided | GPLv3 or later in all repositories (owner decision, 2026-12-16). Every source file has the notice |
+| License | **Changing** | Decided 2026-12-18: AGPLv3 or later, with a CLA and a registered trademark. The repositories still carry GPLv3 or later (from 2026-12-16) until E21-12 is done |
 
 ## Priorities
 
@@ -117,7 +117,8 @@ Scope: E01, E02, E03 (build), E08 (duplicate addresses), E21 (license), E19 (cor
 - [ ] CI is required on every change, with real storage and the end-to-end lab
 - [ ] The driver runs 24 hours under Driver Verifier without a fault
 - [ ] Two namespaces never share an address
-- [x] License decided: GPLv3 in all repositories
+- [x] License decided: AGPLv3 or later, with a CLA (2026-12-18)
+- [ ] AGPLv3 text and headers in all repositories, and the CLA required before the first external contribution
 - [ ] Signing process started with Microsoft, and with Apple
 
 ### 0.2 Secure by default
@@ -220,7 +221,7 @@ Status values: `not started`, `in progress`, `blocked`, `done`.
 | [E18](evolutions/E18-enterprise-security.md) | not started | 0 / 10 | | | 2026-12-16 |
 | [E19](evolutions/E19-documentation.md) | not started | 0 / 10 | | | 2026-12-16 |
 | [E20](evolutions/E20-examples.md) | not started | 0 / 8 | | | 2026-12-16 |
-| [E21](evolutions/E21-releases-api-and-licensing.md) | in progress | 2 / 11 | | GPLv3 text and source headers in all repositories; CI checks the headers in the Go repositories | 2026-12-16 |
+| [E21](evolutions/E21-releases-api-and-licensing.md) | in progress | 2 / 15 | | License changed to AGPLv3 or later with a CLA (2026-12-18); repositories still on GPLv3 until E21-12 | 2026-12-20 |
 | [E22](evolutions/E22-performance-and-scale.md) | not started | 0 / 9 | | | 2026-12-16 |
 | [E23](evolutions/E23-zos-exploration.md) | not started | 0 / 4 | | | 2026-12-16 |
 
@@ -230,7 +231,7 @@ If more people join, the same ids can become issues, with one GitHub milestone f
 
 | # | Decision | Recommendation | Needed by |
 | --- | --- | --- | --- |
-| 1 | License | **Decided 2026-12-16: GPLv3 or later, everywhere** | done |
+| 1 | License | **Decided 2026-12-18: AGPLv3 or later everywhere, a CLA from the first external contribution, and the Omnimesh trademark registered.** Replaces GPLv3 (2026-12-16). Goal: nobody sells a closed fork or offers Omnimesh as a service without sharing changes, and the owner can still relicense (Apache 2.0, dual or commercial) | done |
 | 2 | Legal entity for the Microsoft and Apple accounts | Start now; it depends on third parties | 0.1 |
 | 3 | Does a `DRY_RUN` policy allow traffic? | **Decided 2026-12-18: no, it only logs.** Dry run becomes a flag on any policy (E04-9) | done |
 | 4 | Default storage | PostgreSQL outside Kubernetes, support both | 0.3 |
@@ -248,6 +249,8 @@ If more people join, the same ids can become issues, with one GitHub milestone f
 | Others advance on Windows | Less difference | Linkerd, through Buoyant's commercial product, already has Windows containers and a signed driver for Windows Server 2025 ([docs](https://docs.buoyant.io/buoyant-enterprise-linkerd/latest/features/windows-mesh-expansion/)). Focus on what differs: no Kubernetes required, Windows and Linux as equals, open storage choice |
 | Windows containers behave differently | Kubernetes on Windows does not work | Early experiment, preview only |
 | One person knows everything | Project stops | Documentation and decision records from 0.1 |
+| AGPL keeps some companies away | Fewer adopters | Explain in the evaluator documentation what AGPL asks and what it does not; the CLA allows a commercial license for those who need one |
+| External code arrives before the CLA | The owner can no longer relicense alone | Require the CLA (E21-13) before accepting the first external pull request |
 
 ## First ten tasks
 
@@ -258,7 +261,7 @@ In this order. They are small or unblock others.
 3. E10-1 Align the retry names
 4. E06-6 Fix the health cache
 5. E01-2 CI for the two Go projects
-6. E21-11 License headers in source files (E21-1, the decision, is done)
+6. E21-12 and E21-13 Switch to AGPLv3 and require the CLA, before the first external contribution
 7. E02-1 Safe teardown in the driver
 8. E02-2 Safe filter context
 9. E05-2 Admin API only on loopback until it has TLS

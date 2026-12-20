@@ -42,12 +42,6 @@ type Config struct {
 	TrustDomain string
 	// ParentIDs is a list of parent agent SPIFFE IDs that are authorized to fetch workload SVIDs.
 	ParentIDs []string
-	// Selectors is a list of templated workload selectors (deprecated: use SelectorSets).
-	Selectors []string
-	// SelectorSets is a list of independent templated selector sets.
-	// Selectors within each set are AND-ed together; each set is registered
-	// as a separate SPIRE workload entry (OR-ed across sets).
-	SelectorSets [][]string
 	// CACertFile is an optional path to a PEM CA certificate for verifying the SPIRE Server.
 	CACertFile string
 	// CertFile is an optional path to a PEM client certificate for mTLS authentication to SPIRE Server.
@@ -82,13 +76,6 @@ func NewIdentityManager(cfg Config, logger *slog.Logger) (*SpireIdentityManager,
 	cfg.ParentIDs = normalizeNonEmptyTrimmed(cfg.ParentIDs)
 	if len(cfg.ParentIDs) == 0 {
 		return nil, fmt.Errorf("spire config: at least one ParentID is required")
-	}
-	for _, set := range cfg.effectiveSelectorSets() {
-		for _, sel := range set {
-			if err := checkSelectorKind(sel); err != nil {
-				return nil, fmt.Errorf("spire config: %w", err)
-			}
-		}
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -135,13 +122,11 @@ func (m *SpireIdentityManager) RegisterWorkload(ctx context.Context, identity mo
 		return fmt.Errorf("register workload: invalid spiffe ID %q: %w", spiffeIDStr, err)
 	}
 
+	// There is no default or operator-wide fallback: the service owner must
+	// declare how SPIRE recognises the service's processes.
 	selectorSetTemplates := identity.EffectiveSelectorSets()
 	if len(selectorSetTemplates) == 0 {
-		selectorSetTemplates = m.cfg.effectiveSelectorSets()
-	}
-	if len(selectorSetTemplates) == 0 {
-		return fmt.Errorf("register workload: %w: service %s declares no selectorSets and no OMNIMESH_SPIRE_SELECTOR_SETS fallback is configured",
-			domain.ErrInvalidSelectors, identity.ServiceID)
+		return fmt.Errorf("register workload: %w: service %s declares no selectorSets", domain.ErrInvalidSelectors, identity.ServiceID)
 	}
 
 	resolvedSets, err := m.resolveSelectorSets(identity.ServiceID.Name, identity.ServiceID.Namespace, selectorSetTemplates)
@@ -671,39 +656,10 @@ func NewServerCredentials(ctx context.Context, agentAddr, trustDomain string) (c
 	return creds, source, nil
 }
 
-func (c Config) effectiveSelectorSets() [][]string {
-	if len(c.SelectorSets) > 0 {
-		return c.SelectorSets
-	}
-	if len(c.Selectors) > 0 {
-		return [][]string{c.Selectors}
-	}
-	return nil
-}
-
 // ParseParentIDs parses a comma-delimited list of parent agent SPIFFE IDs,
 // trimming whitespace and dropping empty entries.
 func ParseParentIDs(raw string) []string {
 	return normalizeNonEmptyTrimmed(strings.Split(raw, ","))
-}
-
-// ParseSelectorSets parses a semicolon-delimited list of comma-delimited selector
-// templates (e.g. "windows:service_name:app;unix:user:app,unix:path:/opt/app/bin/app").
-func ParseSelectorSets(raw string) [][]string {
-	var sets [][]string
-	for _, rawSet := range strings.Split(raw, ";") {
-		var set []string
-		for _, sel := range strings.Split(rawSet, ",") {
-			trimmed := strings.TrimSpace(sel)
-			if trimmed != "" {
-				set = append(set, trimmed)
-			}
-		}
-		if len(set) > 0 {
-			sets = append(sets, set)
-		}
-	}
-	return sets
 }
 
 func (m *SpireIdentityManager) resolveSelectorSets(name, namespace string, selectorSetTemplates [][]string) ([][]*spiretypes.Selector, error) {

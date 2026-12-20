@@ -96,14 +96,6 @@ func run(logger *slog.Logger) error {
 	spireAgentAddr := envOrDefault("OMNIMESH_SPIRE_AGENT_ADDR", defaultSpireAgentAddr)
 	spireTrustDomain := envOrDefault("OMNIMESH_SPIRE_TRUST_DOMAIN", dnsZone)
 	spireParentIDs := spire.ParseParentIDs(envOrDefault("OMNIMESH_SPIRE_PARENT_IDS", "spiffe://omnimesh.local/agents/dev-agent"))
-	// No built-in default: a guessed selector is a silent point of failure.
-	// Each service declares its own selectorSets; these variables are an
-	// optional operator-wide fallback.
-	rawSpireSelectorSets := os.Getenv("OMNIMESH_SPIRE_SELECTOR_SETS")
-	if rawSpireSelectorSets == "" {
-		rawSpireSelectorSets = os.Getenv("OMNIMESH_SPIRE_SELECTORS")
-	}
-	spireSelectorSets := spire.ParseSelectorSets(rawSpireSelectorSets)
 	spireCACert := os.Getenv("OMNIMESH_SPIRE_CA_CERT")
 	spireClientCert := os.Getenv("OMNIMESH_SPIRE_CERT")
 	spireClientKey := os.Getenv("OMNIMESH_SPIRE_KEY")
@@ -199,14 +191,13 @@ func run(logger *slog.Logger) error {
 	if spireEnabled {
 		logger.Info("initializing SPIRE identity manager...")
 		spireMgr, err := spire.NewIdentityManager(spire.Config{
-			ServerAddr:   spireServerAddr,
-			AgentAddr:    spireAgentAddr,
-			TrustDomain:  spireTrustDomain,
-			ParentIDs:    spireParentIDs,
-			SelectorSets: spireSelectorSets,
-			CACertFile:   spireCACert,
-			CertFile:     spireClientCert,
-			KeyFile:      spireClientKey,
+			ServerAddr:  spireServerAddr,
+			AgentAddr:   spireAgentAddr,
+			TrustDomain: spireTrustDomain,
+			ParentIDs:   spireParentIDs,
+			CACertFile:  spireCACert,
+			CertFile:    spireClientCert,
+			KeyFile:     spireClientKey,
 		}, logger.WithGroup("spire"))
 		if err != nil {
 			return fmt.Errorf("failed to initialize SPIRE identity manager: %w", err)

@@ -193,7 +193,6 @@ func TestSpireIdentityManager_RegisterAndDeregister(t *testing.T) {
 		ServerAddr:  "tcp://" + lis.Addr().String(),
 		TrustDomain: "omnimesh.local",
 		ParentIDs:   []string{"spiffe://omnimesh.local/agents/agent-1"},
-		Selectors:   []string{"windows:service_name:{{.Name}}", "unix:user:{{.Name}}"},
 	}
 
 	mgr, err := NewIdentityManager(cfg, nil)
@@ -212,6 +211,7 @@ func TestSpireIdentityManager_RegisterAndDeregister(t *testing.T) {
 			Namespace: "production",
 			Name:      "payment-service",
 		},
+		Selectors: []string{"windows:service_name:{{.Name}}", "unix:user:{{.Name}}"},
 	}
 
 	if err := mgr.RegisterWorkload(ctx, identity); err != nil {
@@ -282,7 +282,6 @@ func TestSpireIdentityManager_RegisterWorkload_CustomSelectors(t *testing.T) {
 		ServerAddr:  "tcp://" + lis.Addr().String(),
 		TrustDomain: "omnimesh.local",
 		ParentIDs:   []string{"spiffe://omnimesh.local/agents/agent-1"},
-		Selectors:   []string{"windows:service_name:default-fallback"},
 	}
 
 	mgr, err := NewIdentityManager(cfg, nil)
@@ -350,10 +349,6 @@ func TestSpireIdentityManager_RegisterWorkload_MultipleSelectorSets(t *testing.T
 		ServerAddr:  "tcp://" + lis.Addr().String(),
 		TrustDomain: "omnimesh.local",
 		ParentIDs:   []string{"spiffe://omnimesh.local/agents/agent-1"},
-		SelectorSets: [][]string{
-			{"windows:service_name:{{.Name}}"},
-			{"unix:user:{{.Name}}"},
-		},
 	}
 
 	mgr, err := NewIdentityManager(cfg, nil)
@@ -450,50 +445,6 @@ func TestSpireIdentityManager_RegisterWorkload_MultipleSelectorSets(t *testing.T
 		t.Errorf("expected 0 entries after deregister, got %d", len(mockServer.entries))
 	}
 	mockServer.mu.Unlock()
-}
-
-func TestParseSelectorSets(t *testing.T) {
-	tests := []struct {
-		name string
-		raw  string
-		want [][]string
-	}{
-		{
-			name: "empty",
-			raw:  "",
-			want: nil,
-		},
-		{
-			name: "single set with multiple selectors",
-			raw:  "windows:user_sid:S-1-5-21-1, windows:sha256:abc",
-			want: [][]string{{"windows:user_sid:S-1-5-21-1", "windows:sha256:abc"}},
-		},
-		{
-			name: "windows and linux sets",
-			raw:  "windows:user_sid:S-1-5-21-1,windows:sha256:abc;unix:user:{{.Name}},unix:uid:1234",
-			want: [][]string{
-				{"windows:user_sid:S-1-5-21-1", "windows:sha256:abc"},
-				{"unix:user:{{.Name}}", "unix:uid:1234"},
-			},
-		},
-		{
-			name: "ignores empty sets and extra delimiters",
-			raw:  " ; windows:service_name:{{.Name}} ; ; unix:user:{{.Name}}, ; ",
-			want: [][]string{
-				{"windows:service_name:{{.Name}}"},
-				{"unix:user:{{.Name}}"},
-			},
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := ParseSelectorSets(tc.raw)
-			if !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("ParseSelectorSets(%q) = %v, want %v", tc.raw, got, tc.want)
-			}
-		})
-	}
 }
 
 type fakeEntryClient struct {
@@ -708,12 +659,6 @@ func newTestManager(t *testing.T, cfg Config, client entryv1.EntryClient) *Spire
 	if len(cfg.ParentIDs) == 0 {
 		cfg.ParentIDs = []string{"spiffe://omnimesh.local/agents/dev-agent"}
 	}
-	if len(cfg.SelectorSets) == 0 && len(cfg.Selectors) == 0 {
-		cfg.SelectorSets = [][]string{
-			{"windows:service_name:{{.Name}}"},
-			{"unix:user:{{.Name}}"},
-		}
-	}
 	return &SpireIdentityManager{
 		cfg:    cfg,
 		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -778,24 +723,6 @@ func TestSpireIdentityManager_Unit_ServiceUpdatesCleanStaleEntries(t *testing.T)
 			},
 		},
 		{
-			name: "clearing custom selectors falls back to default selector sets",
-			initialIdentity: model.ServiceIdentity{
-				SPIFFEID:  spiffeID,
-				ServiceID: serviceID,
-				Selectors: []string{"windows:path:C:\\custom\\app.exe"},
-			},
-			updatedIdentity: model.ServiceIdentity{
-				SPIFFEID:  spiffeID,
-				ServiceID: serviceID,
-			},
-			wantCreateCalls: 1,
-			wantDeleteCalls: 1,
-			wantSelectorSets: [][]*spiretypes.Selector{
-				{{Type: "windows", Value: "service_name:payment-service"}},
-				{{Type: "unix", Value: "user:payment-service"}},
-			},
-		},
-		{
 			name: "parent IDs changed removes entries for removed parents",
 			initialCfg: Config{
 				TrustDomain: "omnimesh.local",
@@ -803,11 +730,11 @@ func TestSpireIdentityManager_Unit_ServiceUpdatesCleanStaleEntries(t *testing.T)
 					"spiffe://omnimesh.local/agents/agent-a",
 					"spiffe://omnimesh.local/agents/agent-b",
 				},
-				SelectorSets: [][]string{{"unix:user:{{.Name}}"}},
 			},
 			initialIdentity: model.ServiceIdentity{
-				SPIFFEID:  spiffeID,
-				ServiceID: serviceID,
+				SPIFFEID:     spiffeID,
+				ServiceID:    serviceID,
+				SelectorSets: [][]string{{"unix:user:{{.Name}}"}},
 			},
 			updatedCfg: Config{
 				TrustDomain: "omnimesh.local",
@@ -815,11 +742,11 @@ func TestSpireIdentityManager_Unit_ServiceUpdatesCleanStaleEntries(t *testing.T)
 					"spiffe://omnimesh.local/agents/agent-b",
 					"spiffe://omnimesh.local/agents/agent-c",
 				},
-				SelectorSets: [][]string{{"unix:user:{{.Name}}"}},
 			},
 			updatedIdentity: model.ServiceIdentity{
-				SPIFFEID:  spiffeID,
-				ServiceID: serviceID,
+				SPIFFEID:     spiffeID,
+				ServiceID:    serviceID,
+				SelectorSets: [][]string{{"unix:user:{{.Name}}"}},
 			},
 			wantCreateCalls:   1,
 			wantDeleteCalls:   1,
@@ -846,7 +773,7 @@ func TestSpireIdentityManager_Unit_ServiceUpdatesCleanStaleEntries(t *testing.T)
 			client.deleteCalls = nil
 			client.mu.Unlock()
 
-			if len(tc.updatedCfg.ParentIDs) > 0 || len(tc.updatedCfg.SelectorSets) > 0 || len(tc.updatedCfg.Selectors) > 0 {
+			if len(tc.updatedCfg.ParentIDs) > 0 {
 				mgr = newTestManager(t, tc.updatedCfg, client)
 			}
 
@@ -1255,21 +1182,23 @@ func TestCheckSelectorKind(t *testing.T) {
 	}
 }
 
-func TestNewIdentityManager_RejectsUnknownSelector(t *testing.T) {
-	_, err := NewIdentityManager(Config{
-		ServerAddr:   "tcp://127.0.0.1:1",
-		TrustDomain:  "omnimesh.local",
-		ParentIDs:    []string{"spiffe://omnimesh.local/agents/agent-1"},
+func TestRegisterWorkload_RejectsUnknownSelector(t *testing.T) {
+	mgr := &SpireIdentityManager{
+		cfg:    Config{TrustDomain: "omnimesh.local", ParentIDs: []string{"spiffe://omnimesh.local/agents/agent-1"}},
+		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	err := mgr.RegisterWorkload(context.Background(), model.ServiceIdentity{
+		ServiceID:    model.ServiceID{Namespace: "prod", Name: "orders"},
 		SelectorSets: [][]string{{"windows:process-name:{{.Name}}.exe"}},
-	}, nil)
+	})
 	if err == nil || !strings.Contains(err.Error(), "process-name") {
-		t.Fatalf("NewIdentityManager() error = %v, want a process-name selector error", err)
+		t.Fatalf("RegisterWorkload() error = %v, want a process-name selector error", err)
 	}
 }
 
 func TestRegisterWorkload_NoSelectorsIsRefused(t *testing.T) {
-	// No built-in default: a service without selectorSets and without an
-	// operator fallback must be refused, not given a guessed entry.
+	// No default and no operator fallback: a service without selectorSets
+	// must be refused, not given a guessed entry.
 	mgr := &SpireIdentityManager{
 		cfg: Config{
 			TrustDomain: "omnimesh.local",
@@ -1282,18 +1211,5 @@ func TestRegisterWorkload_NoSelectorsIsRefused(t *testing.T) {
 	})
 	if !errors.Is(err, domain.ErrInvalidSelectors) {
 		t.Fatalf("RegisterWorkload() error = %v, want domain.ErrInvalidSelectors", err)
-	}
-}
-
-func TestNewIdentityManager_NoFallbackSelectorsIsAllowed(t *testing.T) {
-	// The fallback is optional, so its absence must not fail validation. The
-	// dial then fails because nothing listens on the address.
-	_, err := NewIdentityManager(Config{
-		ServerAddr:  "tcp://127.0.0.1:1",
-		TrustDomain: "omnimesh.local",
-		ParentIDs:   []string{"spiffe://omnimesh.local/agents/agent-1"},
-	}, nil)
-	if err != nil && strings.Contains(err.Error(), "selector") {
-		t.Fatalf("NewIdentityManager() error = %v, want no selector error", err)
 	}
 }

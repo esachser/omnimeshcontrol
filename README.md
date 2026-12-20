@@ -220,8 +220,10 @@ spec:
     - - windows:user_sid:S-1-5-21-...
       - windows:sha256:abcdef...
     - - unix:user:payment
-      - unix:pid:1234
+      - unix:path:/opt/payment/bin/payment
 ```
+
+With SPIRE enabled, `selectorSets` is required: there is no default and no control-plane-wide fallback, so the service owner states how SPIRE recognises the service's processes. Selectors within a set are AND-ed; each set becomes its own SPIRE entry. `windows:` and `unix:` selectors must be kinds SPIRE's attestors produce (for example `windows:service_name`, `windows:user_sid`, `windows:path`, `windows:sha256`, `unix:user`, `unix:uid`, `unix:path`). A service without selectors, or with an unknown kind, is refused when applied.
 
 #### 3. TrafficPolicy (`trafficpolicy-order.yaml`)
 ```yaml
@@ -482,8 +484,6 @@ If you prefer running components in dedicated terminals:
 | `OMNIMESH_SPIRE_AGENT_ADDR` | `\\spire-agent\public\api` *(Win)*<br/>`unix:///tmp/...` *(Unix)* | Address to SPIRE Agent Workload API for fetching SVIDs. |
 | `OMNIMESH_SPIRE_TRUST_DOMAIN`| `omnimesh.local` | SPIFFE trust domain name. |
 | `OMNIMESH_SPIRE_PARENT_IDS` | `spiffe://omnimesh.local/agents/dev-agent` | Authorized parent SPIFFE IDs for workload registration. |
-| `OMNIMESH_SPIRE_SELECTORS` | `windows:process-name:{{.Name}}.exe;unix:user:{{.Name}}` | Default templated workload attestation selector sets (`;` separates sets, `,` separates AND-ed selectors). |
-| `OMNIMESH_SPIRE_SELECTOR_SETS` | *(unset)* | Explicit override for default selector sets (`;` separates sets, `,` separates selectors). |
 
 ---
 

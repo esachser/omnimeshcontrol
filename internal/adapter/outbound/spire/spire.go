@@ -12,10 +12,12 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
 
+	"github.com/esachser/omnimeshcontrol/internal/domain"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
 	"github.com/esachser/omnimeshcontrol/internal/port/outbound"
 	"github.com/spiffe/go-spiffe/v2/spiffeid"
@@ -40,12 +42,6 @@ type Config struct {
 	TrustDomain string
 	// ParentIDs is a list of parent agent SPIFFE IDs that are authorized to fetch workload SVIDs.
 	ParentIDs []string
-	// Selectors is a list of templated workload selectors (deprecated: use SelectorSets).
-	Selectors []string
-	// SelectorSets is a list of independent templated selector sets.
-	// Selectors within each set are AND-ed together; each set is registered
-	// as a separate SPIRE workload entry (OR-ed across sets).
-	SelectorSets [][]string
 	// CACertFile is an optional path to a PEM CA certificate for verifying the SPIRE Server.
 	CACertFile string
 	// CertFile is an optional path to a PEM client certificate for mTLS authentication to SPIRE Server.
@@ -80,9 +76,6 @@ func NewIdentityManager(cfg Config, logger *slog.Logger) (*SpireIdentityManager,
 	cfg.ParentIDs = normalizeNonEmptyTrimmed(cfg.ParentIDs)
 	if len(cfg.ParentIDs) == 0 {
 		return nil, fmt.Errorf("spire config: at least one ParentID is required")
-	}
-	if len(cfg.SelectorSets) == 0 && len(cfg.Selectors) == 0 {
-		return nil, fmt.Errorf("spire config: at least one workload selector is required")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -129,9 +122,11 @@ func (m *SpireIdentityManager) RegisterWorkload(ctx context.Context, identity mo
 		return fmt.Errorf("register workload: invalid spiffe ID %q: %w", spiffeIDStr, err)
 	}
 
+	// There is no default or operator-wide fallback: the service owner must
+	// declare how SPIRE recognises the service's processes.
 	selectorSetTemplates := identity.EffectiveSelectorSets()
 	if len(selectorSetTemplates) == 0 {
-		selectorSetTemplates = m.cfg.effectiveSelectorSets()
+		return fmt.Errorf("register workload: %w: service %s declares no selectorSets", domain.ErrInvalidSelectors, identity.ServiceID)
 	}
 
 	resolvedSets, err := m.resolveSelectorSets(identity.ServiceID.Name, identity.ServiceID.Namespace, selectorSetTemplates)
@@ -661,39 +656,10 @@ func NewServerCredentials(ctx context.Context, agentAddr, trustDomain string) (c
 	return creds, source, nil
 }
 
-func (c Config) effectiveSelectorSets() [][]string {
-	if len(c.SelectorSets) > 0 {
-		return c.SelectorSets
-	}
-	if len(c.Selectors) > 0 {
-		return [][]string{c.Selectors}
-	}
-	return nil
-}
-
 // ParseParentIDs parses a comma-delimited list of parent agent SPIFFE IDs,
 // trimming whitespace and dropping empty entries.
 func ParseParentIDs(raw string) []string {
 	return normalizeNonEmptyTrimmed(strings.Split(raw, ","))
-}
-
-// ParseSelectorSets parses a semicolon-delimited list of comma-delimited selector
-// templates (e.g. "windows:user:app,windows:sha256:abc;unix:user:app,unix:pid:1").
-func ParseSelectorSets(raw string) [][]string {
-	var sets [][]string
-	for _, rawSet := range strings.Split(raw, ";") {
-		var set []string
-		for _, sel := range strings.Split(rawSet, ",") {
-			trimmed := strings.TrimSpace(sel)
-			if trimmed != "" {
-				set = append(set, trimmed)
-			}
-		}
-		if len(set) > 0 {
-			sets = append(sets, set)
-		}
-	}
-	return sets
 }
 
 func (m *SpireIdentityManager) resolveSelectorSets(name, namespace string, selectorSetTemplates [][]string) ([][]*spiretypes.Selector, error) {
@@ -750,6 +716,10 @@ func (m *SpireIdentityManager) resolveSelectors(name, namespace string, selector
 			return nil, fmt.Errorf("invalid resolved selector %q: must be type:value format", resolved)
 		}
 
+		if err := checkSelectorKind(resolved); err != nil {
+			return nil, err
+		}
+
 		key := parts[0] + "\x00" + parts[1]
 		if _, ok := seen[key]; ok {
 			continue
@@ -795,3 +765,32 @@ func parseSPIFFEID(idStr string) (*spiretypes.SPIFFEID, error) {
 }
 
 var _ outbound.IdentityManager = (*SpireIdentityManager)(nil)
+
+// knownSelectorKinds lists the selectors that SPIRE's windows and unix workload
+// attestors produce, by the first part of their value. A selector of another kind
+// never matches a process, so an entry using it would silently never issue an
+// SVID. Other attestors (k8s, docker, ...) are not checked.
+//
+// Sources: doc/plugin_agent_workloadattestor_windows.md and
+// doc/plugin_agent_workloadattestor_unix.md in github.com/spiffe/spire.
+var knownSelectorKinds = map[string][]string{
+	// path and sha256 need discover_workload_path = true in the agent's attestor.
+	"windows": {"user_sid", "user_name", "group_sid", "group_name", "service_name", "path", "sha256"},
+	"unix":    {"uid", "user", "gid", "group", "supplementary_gid", "supplementary_group", "path", "sha256"},
+}
+
+// checkSelectorKind rejects windows and unix selectors that SPIRE does not produce,
+// such as "windows:process-name:app.exe". sel is "type:kind:value" and may still
+// hold template actions in its value.
+func checkSelectorKind(sel string) error {
+	typ, rest, ok := strings.Cut(strings.TrimSpace(sel), ":")
+	kinds, checked := knownSelectorKinds[typ]
+	if !ok || !checked {
+		return nil
+	}
+	kind, _, _ := strings.Cut(rest, ":")
+	if !slices.Contains(kinds, kind) {
+		return fmt.Errorf("selector %q: SPIRE's %s attestor has no %q selector; use one of %s", sel, typ, kind, strings.Join(kinds, ", "))
+	}
+	return nil
+}

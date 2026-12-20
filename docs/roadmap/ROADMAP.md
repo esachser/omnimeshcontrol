@@ -206,7 +206,7 @@ Status values: `not started`, `in progress`, `blocked`, `done`.
 | [E03](evolutions/E03-driver-build-signing-install.md) | not started | 0 / 8 | | | 2026-12-16 |
 | [E04](evolutions/E04-dataplane-identity-and-tls.md) | in progress | 8 / 10 | | Identities cannot mix, the agent stops rather than run without mTLS or capture, dials only its registered services, any policy can be tested in dry run, and bad certificates are proven to be refused | 2026-12-18 |
 | [E05](evolutions/E05-control-plane-access-security.md) | in progress | 2 / 9 | | Admin API only on the local machine by default; startup refuses addresses that would drop the agents' mTLS | 2026-12-17 |
-| [E06](evolutions/E06-agent-identity-and-stream.md) | in progress | 2 / 8 | | `omnimeshdp` `agent/health_cache_test.go`; agents must present their node's SPIFFE ID (RFC-0007) | 2026-12-20 |
+| [E06](evolutions/E06-agent-identity-and-stream.md) | in progress | 3 / 9 | | `omnimeshdp` `agent/health_cache_test.go`; agents must present their node's SPIFFE ID (RFC-0007); SPIRE selector kinds checked | 2026-12-20 |
 | [E07](evolutions/E07-control-plane-reliability-and-ha.md) | not started | 0 / 8 | | | 2026-12-16 |
 | [E08](evolutions/E08-ipam-and-resource-consistency.md) | in progress | 2 / 8 | | `etcdstore/address_uniqueness_test.go`, run against real etcd | 2026-12-16 |
 | [E09](evolutions/E09-postgres-storage.md) | not started | 0 / 11 | | | 2026-12-16 |

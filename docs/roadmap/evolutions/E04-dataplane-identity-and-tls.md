@@ -40,7 +40,7 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 
 - [x] E04-1 Fix the TLS client cache, with a test that runs two identities in parallel (1)
 - [x] E04-2 Fix and prune the certificate cache (2)
-- [ ] E04-3 Verify the destination node's identity (3, 4), and add the expected identity to the key of the TLS client cache; needs [E06](E06-agent-identity-and-stream.md)
+- [ ] E04-3 Verify the destination's identity (3, 4): the receiving agent presents the destination service's SVID, the caller requires exactly that identity, and the expected identity becomes part of the TLS client cache key ([RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md))
 - [x] E04-4 Fail closed on TLS and SPIRE errors, with one explicit development flag (5)
 - [x] E04-5 Remove dialing by header (6) and authorize on the dialed port (7)
 - [x] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Decided on 2026-12-18: log only, never change the result

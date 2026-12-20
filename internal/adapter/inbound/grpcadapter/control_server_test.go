@@ -55,7 +55,7 @@ func TestControlPlaneServer_ApplyAndGetService_WithSelectorSets(t *testing.T) {
 
 	wantSets := [][]string{
 		{"windows:user_sid:S-1-5-21-1001", "windows:sha256:abcdef123456"},
-		{"unix:user:payment", "unix:pid:4321"},
+		{"unix:user:payment", "unix:uid:4321"},
 	}
 
 	specBytes, err := json.Marshal(map[string]any{

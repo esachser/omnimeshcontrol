@@ -106,7 +106,7 @@ func TestServiceAppService_Apply_SelectorSets(t *testing.T) {
 		Port:     50051,
 		SelectorSets: [][]string{
 			{"windows:user_sid:S-1-5-21-1001", "windows:sha256:abcdef"},
-			{"unix:user:api", "unix:pid:4321"},
+			{"unix:user:api", "unix:uid:4321"},
 		},
 	}
 

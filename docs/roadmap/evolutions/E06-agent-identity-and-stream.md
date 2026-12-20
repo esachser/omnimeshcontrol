@@ -21,10 +21,11 @@ All from reading the code.
 | 5 | Every update goes to every agent and waits for all of them. | One slow agent delays the whole mesh |
 | 6 | In the agent, removing one service deletes **all** cached health reports, because a condition compares a key with itself (`agent/control_plane.go`, `SendServiceUpdates`). | Wrong health after the next reconnect |
 | 7 | The agent needs the control plane at first start, and reconnects at a fixed interval. | No start during an outage, and a reconnect storm after it |
+| 8 | The control plane's default Windows selector was `windows:process-name:<service>.exe`, which SPIRE's Windows attestor does not produce (found 2026-12-20, checked against SPIRE's attestor docs). Tests also used `unix:pid`, which does not exist either. | On Windows, the SPIRE entries created for services never matched a process, so no service received an SVID |
 
 ## Proposal
 
-- Register nodes as resources, or derive them from the SPIRE agent identity, with the list of services each node may announce. Reject the rest.
+- No list of services per node. A node proves each service it announces with a short-lived JWT-SVID of that service, and the data path requires the destination service's own SVID (E04-3). Which nodes may serve a service is decided only by that service's SPIRE selectors ([RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md)).
 - One sender goroutine and one bounded queue per stream. If a queue overflows, drop it and send a fresh snapshot.
 - Number every configuration version. Agents acknowledge the version they applied, which also gives operators a "configuration in sync" view.
 - Store the last good configuration on disk, protected by file permissions, and use it at start.
@@ -32,16 +33,17 @@ All from reading the code.
 ## Tasks
 
 - [x] E06-1 Bind the SPIFFE ID to the node id (1). Node identity and enrollment are in [RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md)
-- [ ] E06-2 Authorize announced services per node (1), with `omnimeshctl node enroll <node id>` creating the node's SPIRE entry (RFC-0007)
+- [ ] E06-2 Accept an announced service only with a valid JWT-SVID of that service, audience the control plane (1). No per-node grant list (RFC-0007)
 - [ ] E06-3 One sender and one queue per stream (2, 5)
 - [ ] E06-4 Versioned snapshot and updates, with acknowledgement (3)
 - [ ] E06-5 Check that the stream is still current on cleanup (4)
 - [x] E06-6 Fix the health cache (6)
 - [ ] E06-7 Backoff with jitter, and a snapshot on disk (7)
 - [ ] E06-8 Race tests with 1,000 simulated agents that connect and drop
+- [x] E06-9 Use only selectors that SPIRE produces: default Windows selector `windows:service_name:<service>`, and the control plane refuses unknown `windows:` and `unix:` selector kinds at startup and when it registers a service in SPIRE (8)
 
 ## Done when
 
-- An agent with a valid certificate cannot announce a service it was not granted.
+- An agent with a valid certificate cannot announce a service whose SVID it cannot obtain.
 - The race detector is clean in the simulation.
 - An agent restarts and serves traffic while the control plane is down.

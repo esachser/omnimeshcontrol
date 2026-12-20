@@ -32,12 +32,12 @@ func TestService_EffectiveSelectorSets(t *testing.T) {
 			svc: Service{
 				SelectorSets: [][]string{
 					{"windows:user_sid:S-1-5-21-1", "windows:sha256:abc"},
-					{"unix:user:payment", "unix:pid:1234"},
+					{"unix:user:payment", "unix:uid:1234"},
 				},
 			},
 			want: [][]string{
 				{"windows:user_sid:S-1-5-21-1", "windows:sha256:abc"},
-				{"unix:user:payment", "unix:pid:1234"},
+				{"unix:user:payment", "unix:uid:1234"},
 			},
 		},
 	}
@@ -75,7 +75,7 @@ func TestService_ValidateSelectors(t *testing.T) {
 			svc: Service{
 				SelectorSets: [][]string{
 					{"windows:user_sid:S-1-5-21-1", "windows:sha256:abc"},
-					{"unix:user:payment", "unix:pid:1234"},
+					{"unix:user:payment", "unix:uid:1234"},
 				},
 			},
 			wantErr: false,
@@ -132,7 +132,7 @@ func TestServiceIdentity_EffectiveSelectorSets(t *testing.T) {
 		ServiceID: ServiceID{Namespace: "prod", Name: "api"},
 		SelectorSets: [][]string{
 			{"windows:user_sid:S-1-5-21-1", "windows:sha256:abc"},
-			{"unix:uid:1000", "unix:pid:42"},
+			{"unix:uid:1000", "unix:uid:42"},
 		},
 	}
 

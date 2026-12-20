@@ -482,7 +482,7 @@ If you prefer running components in dedicated terminals:
 | `OMNIMESH_SPIRE_AGENT_ADDR` | `\\spire-agent\public\api` *(Win)*<br/>`unix:///tmp/...` *(Unix)* | Address to SPIRE Agent Workload API for fetching SVIDs. |
 | `OMNIMESH_SPIRE_TRUST_DOMAIN`| `omnimesh.local` | SPIFFE trust domain name. |
 | `OMNIMESH_SPIRE_PARENT_IDS` | `spiffe://omnimesh.local/agents/dev-agent` | Authorized parent SPIFFE IDs for workload registration. |
-| `OMNIMESH_SPIRE_SELECTORS` | `windows:process-name:{{.Name}}.exe;unix:user:{{.Name}}` | Default templated workload attestation selector sets (`;` separates sets, `,` separates AND-ed selectors). |
+| `OMNIMESH_SPIRE_SELECTORS` | `windows:service_name:{{.Name}};unix:user:{{.Name}}` | Default templated workload attestation selector sets (`;` separates sets, `,` separates AND-ed selectors). `windows:` and `unix:` selectors must be kinds that SPIRE's attestors produce (for example `windows:service_name`, `windows:path`, `windows:sha256`, `unix:user`, `unix:path`); others are refused at startup. |
 | `OMNIMESH_SPIRE_SELECTOR_SETS` | *(unset)* | Explicit override for default selector sets (`;` separates sets, `,` separates selectors). |
 
 ---

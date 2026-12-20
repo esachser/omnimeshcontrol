@@ -191,7 +191,7 @@ func TestSpireIdentityManager_RegisterAndDeregister(t *testing.T) {
 		ServerAddr:  "tcp://" + lis.Addr().String(),
 		TrustDomain: "omnimesh.local",
 		ParentIDs:   []string{"spiffe://omnimesh.local/agents/agent-1"},
-		Selectors:   []string{"windows:process-name:{{.Name}}.exe", "unix:user:{{.Name}}"},
+		Selectors:   []string{"windows:service_name:{{.Name}}", "unix:user:{{.Name}}"},
 	}
 
 	mgr, err := NewIdentityManager(cfg, nil)
@@ -237,7 +237,7 @@ func TestSpireIdentityManager_RegisterAndDeregister(t *testing.T) {
 
 	// Verify selectors are resolved correctly
 	expectedSelectors := []*spiretypes.Selector{
-		{Type: "windows", Value: "process-name:payment-service.exe"},
+		{Type: "windows", Value: "service_name:payment-service"},
 		{Type: "unix", Value: "user:payment-service"},
 	}
 	if !selectorsMatch(registeredEntry.Selectors, expectedSelectors) {
@@ -280,7 +280,7 @@ func TestSpireIdentityManager_RegisterWorkload_CustomSelectors(t *testing.T) {
 		ServerAddr:  "tcp://" + lis.Addr().String(),
 		TrustDomain: "omnimesh.local",
 		ParentIDs:   []string{"spiffe://omnimesh.local/agents/agent-1"},
-		Selectors:   []string{"windows:process-name:default-fallback.exe"},
+		Selectors:   []string{"windows:service_name:default-fallback"},
 	}
 
 	mgr, err := NewIdentityManager(cfg, nil)
@@ -299,7 +299,7 @@ func TestSpireIdentityManager_RegisterWorkload_CustomSelectors(t *testing.T) {
 			Name:      "custom-service",
 		},
 		Selectors: []string{
-			"windows:process-name:custom-binary.exe",
+			"windows:sha256:3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7",
 			"windows:path:C:\\services\\{{.Name}}\\app.exe",
 			"unix:uid:1005",
 		},
@@ -320,7 +320,7 @@ func TestSpireIdentityManager_RegisterWorkload_CustomSelectors(t *testing.T) {
 	mockServer.mu.Unlock()
 
 	expectedSelectors := []*spiretypes.Selector{
-		{Type: "windows", Value: "process-name:custom-binary.exe"},
+		{Type: "windows", Value: "sha256:3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"},
 		{Type: "windows", Value: "path:C:\\services\\custom-service\\app.exe"},
 		{Type: "unix", Value: "uid:1005"},
 	}
@@ -349,7 +349,7 @@ func TestSpireIdentityManager_RegisterWorkload_MultipleSelectorSets(t *testing.T
 		TrustDomain: "omnimesh.local",
 		ParentIDs:   []string{"spiffe://omnimesh.local/agents/agent-1"},
 		SelectorSets: [][]string{
-			{"windows:process-name:{{.Name}}.exe"},
+			{"windows:service_name:{{.Name}}"},
 			{"unix:user:{{.Name}}"},
 		},
 	}
@@ -372,7 +372,7 @@ func TestSpireIdentityManager_RegisterWorkload_MultipleSelectorSets(t *testing.T
 		},
 		SelectorSets: [][]string{
 			{"windows:user_sid:S-1-5-21-1001", "windows:sha256:abcdef123456"},
-			{"unix:user:{{.Name}}", "unix:pid:4321"},
+			{"unix:user:{{.Name}}", "unix:uid:4321"},
 		},
 	}
 
@@ -408,7 +408,7 @@ func TestSpireIdentityManager_RegisterWorkload_MultipleSelectorSets(t *testing.T
 		},
 		{
 			{Type: "unix", Value: "user:multi-os-service"},
-			{Type: "unix", Value: "pid:4321"},
+			{Type: "unix", Value: "uid:4321"},
 		},
 	}
 	assertMockEntries(initialWant)
@@ -422,7 +422,7 @@ func TestSpireIdentityManager_RegisterWorkload_MultipleSelectorSets(t *testing.T
 	// 3. Updating selector sets replaces stale entries cleanly.
 	identity.SelectorSets = [][]string{
 		{"windows:user_sid:S-1-5-21-1001", "windows:sha256:999999fedcba"},
-		{"unix:user:{{.Name}}", "unix:pid:8765"},
+		{"unix:user:{{.Name}}", "unix:uid:8765"},
 	}
 	if err := mgr.RegisterWorkload(ctx, identity); err != nil {
 		t.Fatalf("update RegisterWorkload failed: %v", err)
@@ -434,7 +434,7 @@ func TestSpireIdentityManager_RegisterWorkload_MultipleSelectorSets(t *testing.T
 		},
 		{
 			{Type: "unix", Value: "user:multi-os-service"},
-			{Type: "unix", Value: "pid:8765"},
+			{Type: "unix", Value: "uid:8765"},
 		},
 	}
 	assertMockEntries(updatedWant)
@@ -468,17 +468,17 @@ func TestParseSelectorSets(t *testing.T) {
 		},
 		{
 			name: "windows and linux sets",
-			raw:  "windows:user_sid:S-1-5-21-1,windows:sha256:abc;unix:user:{{.Name}},unix:pid:1234",
+			raw:  "windows:user_sid:S-1-5-21-1,windows:sha256:abc;unix:user:{{.Name}},unix:uid:1234",
 			want: [][]string{
 				{"windows:user_sid:S-1-5-21-1", "windows:sha256:abc"},
-				{"unix:user:{{.Name}}", "unix:pid:1234"},
+				{"unix:user:{{.Name}}", "unix:uid:1234"},
 			},
 		},
 		{
 			name: "ignores empty sets and extra delimiters",
-			raw:  " ; windows:process-name:{{.Name}}.exe ; ; unix:user:{{.Name}}, ; ",
+			raw:  " ; windows:service_name:{{.Name}} ; ; unix:user:{{.Name}}, ; ",
 			want: [][]string{
-				{"windows:process-name:{{.Name}}.exe"},
+				{"windows:service_name:{{.Name}}"},
 				{"unix:user:{{.Name}}"},
 			},
 		},
@@ -708,7 +708,7 @@ func newTestManager(t *testing.T, cfg Config, client entryv1.EntryClient) *Spire
 	}
 	if len(cfg.SelectorSets) == 0 && len(cfg.Selectors) == 0 {
 		cfg.SelectorSets = [][]string{
-			{"windows:process-name:{{.Name}}.exe"},
+			{"windows:service_name:{{.Name}}"},
 			{"unix:user:{{.Name}}"},
 		}
 	}
@@ -789,7 +789,7 @@ func TestSpireIdentityManager_Unit_ServiceUpdatesCleanStaleEntries(t *testing.T)
 			wantCreateCalls: 1,
 			wantDeleteCalls: 1,
 			wantSelectorSets: [][]*spiretypes.Selector{
-				{{Type: "windows", Value: "process-name:payment-service.exe"}},
+				{{Type: "windows", Value: "service_name:payment-service"}},
 				{{Type: "unix", Value: "user:payment-service"}},
 			},
 		},
@@ -1223,4 +1223,44 @@ func TestSpireHelpers_NormalizationAndValidation(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestCheckSelectorKind(t *testing.T) {
+	tests := []struct {
+		sel     string
+		wantErr bool
+	}{
+		{"windows:service_name:{{.Name}}", false},
+		{"windows:user_name:host\\app", false},
+		{"windows:group_sid:se_group_enabled:true:S-1-5-32-544", false},
+		{"windows:path:C:\\app\\app.exe", false},
+		{"windows:sha256:abc", false},
+		{"unix:user:{{.Name}}", false},
+		{"unix:uid:1000", false},
+		{"unix:path:/opt/app", false},
+		{"k8s:ns:prod", false},
+		{"windows:process-name:{{.Name}}.exe", true},
+		{"windows:user:app", true},
+		{"unix:pid:1", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.sel, func(t *testing.T) {
+			err := checkSelectorKind(tt.sel)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("checkSelectorKind(%q) error = %v, wantErr %v", tt.sel, err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestNewIdentityManager_RejectsUnknownSelector(t *testing.T) {
+	_, err := NewIdentityManager(Config{
+		ServerAddr:   "tcp://127.0.0.1:1",
+		TrustDomain:  "omnimesh.local",
+		ParentIDs:    []string{"spiffe://omnimesh.local/agents/agent-1"},
+		SelectorSets: [][]string{{"windows:process-name:{{.Name}}.exe"}},
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "process-name") {
+		t.Fatalf("NewIdentityManager() error = %v, want a process-name selector error", err)
+	}
 }

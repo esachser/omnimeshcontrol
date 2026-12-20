@@ -138,7 +138,7 @@ func TestServiceToResource_And_ResourceToService_WithSelectorSets(t *testing.T) 
 		Port:     50051,
 		SelectorSets: [][]string{
 			{"windows:user_sid:S-1-5-21-1001", "windows:sha256:deadbeef"},
-			{"unix:user:payment", "unix:pid:4321"},
+			{"unix:user:payment", "unix:uid:4321"},
 		},
 	}
 
@@ -163,32 +163,32 @@ func TestResourceToService_SelectorSetFormats(t *testing.T) {
 	}{
 		{
 			name:     "selectorSets array of string arrays",
-			specJSON: `{"protocol":"HTTP","port":8080,"selectorSets":[["windows:user_sid:S-1","windows:sha256:abc"],["unix:user:app","unix:pid:99"]]}`,
+			specJSON: `{"protocol":"HTTP","port":8080,"selectorSets":[["windows:user_sid:S-1","windows:sha256:abc"],["unix:user:app","unix:uid:99"]]}`,
 			wantSets: [][]string{
 				{"windows:user_sid:S-1", "windows:sha256:abc"},
-				{"unix:user:app", "unix:pid:99"},
+				{"unix:user:app", "unix:uid:99"},
 			},
 		},
 		{
 			name:     "selectorSets array of objects",
-			specJSON: `{"protocol":"HTTP","port":8080,"selectorSets":[{"selectors":["windows:user_sid:S-1","windows:sha256:abc"]},{"selectors":["unix:user:app","unix:pid:99"]}]}`,
+			specJSON: `{"protocol":"HTTP","port":8080,"selectorSets":[{"selectors":["windows:user_sid:S-1","windows:sha256:abc"]},{"selectors":["unix:user:app","unix:uid:99"]}]}`,
 			wantSets: [][]string{
 				{"windows:user_sid:S-1", "windows:sha256:abc"},
-				{"unix:user:app", "unix:pid:99"},
+				{"unix:user:app", "unix:uid:99"},
 			},
 		},
 		{
 			name:     "nested arrays under selectors",
-			specJSON: `{"protocol":"HTTP","port":8080,"selectors":[["windows:user_sid:S-1","windows:sha256:abc"],["unix:user:app","unix:pid:99"]]}`,
+			specJSON: `{"protocol":"HTTP","port":8080,"selectors":[["windows:user_sid:S-1","windows:sha256:abc"],["unix:user:app","unix:uid:99"]]}`,
 			wantSets: [][]string{
 				{"windows:user_sid:S-1", "windows:sha256:abc"},
-				{"unix:user:app", "unix:pid:99"},
+				{"unix:user:app", "unix:uid:99"},
 			},
 		},
 		{
 			name:     "legacy flat selectors",
-			specJSON: `{"protocol":"HTTP","port":8080,"selectors":["unix:user:app","unix:pid:99"]}`,
-			wantFlat: []string{"unix:user:app", "unix:pid:99"},
+			specJSON: `{"protocol":"HTTP","port":8080,"selectors":["unix:user:app","unix:uid:99"]}`,
+			wantFlat: []string{"unix:user:app", "unix:uid:99"},
 		},
 		{
 			name:     "invalid selectorSets element",

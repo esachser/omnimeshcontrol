@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -83,6 +84,13 @@ func NewIdentityManager(cfg Config, logger *slog.Logger) (*SpireIdentityManager,
 	}
 	if len(cfg.SelectorSets) == 0 && len(cfg.Selectors) == 0 {
 		return nil, fmt.Errorf("spire config: at least one workload selector is required")
+	}
+	for _, set := range cfg.effectiveSelectorSets() {
+		for _, sel := range set {
+			if err := checkSelectorKind(sel); err != nil {
+				return nil, fmt.Errorf("spire config: %w", err)
+			}
+		}
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -678,7 +686,7 @@ func ParseParentIDs(raw string) []string {
 }
 
 // ParseSelectorSets parses a semicolon-delimited list of comma-delimited selector
-// templates (e.g. "windows:user:app,windows:sha256:abc;unix:user:app,unix:pid:1").
+// templates (e.g. "windows:service_name:app;unix:user:app,unix:path:/opt/app/bin/app").
 func ParseSelectorSets(raw string) [][]string {
 	var sets [][]string
 	for _, rawSet := range strings.Split(raw, ";") {
@@ -750,6 +758,10 @@ func (m *SpireIdentityManager) resolveSelectors(name, namespace string, selector
 			return nil, fmt.Errorf("invalid resolved selector %q: must be type:value format", resolved)
 		}
 
+		if err := checkSelectorKind(resolved); err != nil {
+			return nil, err
+		}
+
 		key := parts[0] + "\x00" + parts[1]
 		if _, ok := seen[key]; ok {
 			continue
@@ -795,3 +807,32 @@ func parseSPIFFEID(idStr string) (*spiretypes.SPIFFEID, error) {
 }
 
 var _ outbound.IdentityManager = (*SpireIdentityManager)(nil)
+
+// knownSelectorKinds lists the selectors that SPIRE's windows and unix workload
+// attestors produce, by the first part of their value. A selector of another kind
+// never matches a process, so an entry using it would silently never issue an
+// SVID. Other attestors (k8s, docker, ...) are not checked.
+//
+// Sources: doc/plugin_agent_workloadattestor_windows.md and
+// doc/plugin_agent_workloadattestor_unix.md in github.com/spiffe/spire.
+var knownSelectorKinds = map[string][]string{
+	// path and sha256 need discover_workload_path = true in the agent's attestor.
+	"windows": {"user_sid", "user_name", "group_sid", "group_name", "service_name", "path", "sha256"},
+	"unix":    {"uid", "user", "gid", "group", "supplementary_gid", "supplementary_group", "path", "sha256"},
+}
+
+// checkSelectorKind rejects windows and unix selectors that SPIRE does not produce,
+// such as "windows:process-name:app.exe". sel is "type:kind:value" and may still
+// hold template actions in its value.
+func checkSelectorKind(sel string) error {
+	typ, rest, ok := strings.Cut(strings.TrimSpace(sel), ":")
+	kinds, checked := knownSelectorKinds[typ]
+	if !ok || !checked {
+		return nil
+	}
+	kind, _, _ := strings.Cut(rest, ":")
+	if !slices.Contains(kinds, kind) {
+		return fmt.Errorf("selector %q: SPIRE's %s attestor has no %q selector; use one of %s", sel, typ, kind, strings.Join(kinds, ", "))
+	}
+	return nil
+}

@@ -1,6 +1,6 @@
 # RFC-0007: Node Identity and Enrollment
 
-Status: **Accepted** (2026-12-20). The check at connect time is implemented by roadmap task E06-1. Automated enrollment is planned in E06-2 and E12.
+Status: **Accepted** (2026-12-20). The check at connect time is implemented by roadmap task E06-1. Kubernetes enrollment is planned in E12-5. Proof of announced services is planned in E06-2 and E04-3 (see "Which nodes may serve a service").
 
 ## Problem Statement
 
@@ -85,10 +85,17 @@ Each server gets one registration entry, parented to the SPIRE agent ID of that 
 spire-server entry create \
   -parentID spiffe://omnimesh.local/spire/agent/x509pop/<fingerprint> \
   -spiffeID spiffe://omnimesh.local/omnimesh/node/<node id> \
-  -selector windows:process-name:omnimeshdp.exe
+  -selector "windows:path:C:\Program Files\Omnimesh\omnimeshdp.exe"
 ```
 
-The control plane already calls the SPIRE server API to register services. Roadmap E06-2 adds `omnimeshctl node enroll <node id>`, which creates this entry and records the services the node may announce. Enrollment then becomes one audited command.
+The selector must be one that SPIRE's workload attestor produces. On Windows these are `user_sid`, `user_name`, `group_sid`, `group_name` and `service_name`, plus `path` and `sha256` when the attestor has `discover_workload_path = true`. On Linux, `unix:uid`, `unix:user`, `unix:path` and the like.
+
+### Which nodes may serve a service
+
+The control plane keeps no list of the services each node may announce. A grant list per node would be one more thing to administer and would add little security. Instead, the right to serve a service is the right to hold that service's SVID, which only the service's own SPIRE selectors decide:
+
+- **Data path (E04-3).** The receiving agent presents the destination service's SVID, fetched for the process behind the service port, and the calling agent requires exactly that identity. A node that falsely announces a service receives connections but cannot complete the handshake, so it sees no data.
+- **Announcement (E06-2).** The agent proves each service it announces with a short-lived JWT-SVID of that service, whose audience is the control plane. The control plane verifies it against the trust bundle and drops services without a valid proof, so a false announcement cannot divert traffic either.
 
 ### Agent side
 
@@ -96,7 +103,7 @@ At startup the agent compares its own SVID with the identity of its configured n
 
 ## Drawbacks and Trade-offs
 
-- **An operator step per server.** Outside Kubernetes, each node needs a SPIRE entry before it can join. This is the intended admission step; E06-2 makes it a single command.
+- **An operator step per server.** Outside Kubernetes, each node needs a SPIRE entry before it can join. This is the intended admission step.
 - **Node ids are restricted.** Ids with other characters (spaces, `/`, `:`) are now rejected. Such ids were already unsafe in storage keys and SPIFFE paths.
 - **A renamed node is a new node.** The identity is the node id, so changing the id needs a new entry.
 - **Template changes need care.** Changing the template requires new SPIRE entries for every node. Mixed templates are not supported.

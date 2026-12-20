@@ -98,7 +98,7 @@ func run(logger *slog.Logger) error {
 	spireParentIDs := spire.ParseParentIDs(envOrDefault("OMNIMESH_SPIRE_PARENT_IDS", "spiffe://omnimesh.local/agents/dev-agent"))
 	rawSpireSelectorSets := os.Getenv("OMNIMESH_SPIRE_SELECTOR_SETS")
 	if rawSpireSelectorSets == "" {
-		rawSpireSelectorSets = envOrDefault("OMNIMESH_SPIRE_SELECTORS", "windows:process-name:{{.Name}}.exe;unix:user:{{.Name}}")
+		rawSpireSelectorSets = envOrDefault("OMNIMESH_SPIRE_SELECTORS", "windows:service_name:{{.Name}};unix:user:{{.Name}}")
 	}
 	spireSelectorSets := spire.ParseSelectorSets(rawSpireSelectorSets)
 	spireCACert := os.Getenv("OMNIMESH_SPIRE_CA_CERT")

@@ -217,7 +217,7 @@ func TestScopeToProto_IncludesServiceSelectors(t *testing.T) {
 		ID:        model.ServiceID{Namespace: "default", Name: "api"},
 		Protocol:  model.ServiceProtocolHTTP,
 		Port:      8080,
-		Selectors: []string{"windows:process-name:api.exe", "unix:uid:1000"},
+		Selectors: []string{"windows:service_name:api", "unix:uid:1000"},
 	}
 
 	scope := &model.AgentScope{Services: []model.Service{svc}}
@@ -231,7 +231,7 @@ func TestScopeToProto_IncludesServiceSelectors(t *testing.T) {
 	if info.Name != "api" || info.Namespace != "default" {
 		t.Errorf("service identity = %s/%s, want default/api", info.Namespace, info.Name)
 	}
-	if len(info.SelectorSets) != 1 || len(info.SelectorSets[0].Selectors) != 2 || info.SelectorSets[0].Selectors[0] != "windows:process-name:api.exe" || info.SelectorSets[0].Selectors[1] != "unix:uid:1000" {
+	if len(info.SelectorSets) != 1 || len(info.SelectorSets[0].Selectors) != 2 || info.SelectorSets[0].Selectors[0] != "windows:service_name:api" || info.SelectorSets[0].Selectors[1] != "unix:uid:1000" {
 		t.Errorf("service selector_sets = %v, want 1 set matching %v", info.SelectorSets, svc.Selectors)
 	}
 }
@@ -243,7 +243,7 @@ func TestScopeToProto_IncludesServiceSelectorSets(t *testing.T) {
 		Port:     50051,
 		SelectorSets: [][]string{
 			{"windows:user_sid:S-1-5-21-1001", "windows:sha256:deadbeef"},
-			{"unix:user:orders", "unix:pid:4321"},
+			{"unix:user:orders", "unix:uid:4321"},
 		},
 	}
 
@@ -259,7 +259,7 @@ func TestScopeToProto_IncludesServiceSelectorSets(t *testing.T) {
 	if info.SelectorSets[0].Selectors[0] != "windows:user_sid:S-1-5-21-1001" || info.SelectorSets[0].Selectors[1] != "windows:sha256:deadbeef" {
 		t.Errorf("selector_sets[0] = %v, want Windows set", info.SelectorSets[0].Selectors)
 	}
-	if info.SelectorSets[1].Selectors[0] != "unix:user:orders" || info.SelectorSets[1].Selectors[1] != "unix:pid:4321" {
+	if info.SelectorSets[1].Selectors[0] != "unix:user:orders" || info.SelectorSets[1].Selectors[1] != "unix:uid:4321" {
 		t.Errorf("selector_sets[1] = %v, want Linux set", info.SelectorSets[1].Selectors)
 	}
 }

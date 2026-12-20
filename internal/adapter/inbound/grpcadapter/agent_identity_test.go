@@ -229,3 +229,29 @@ func TestAgentStream_WithoutNodeIdentityCheck(t *testing.T) {
 		t.Errorf("invalid node id: status = %v, want InvalidArgument", got)
 	}
 }
+
+func TestSetServiceSPIFFEIDs(t *testing.T) {
+	ids, err := model.NewNodeIdentity("", "omnimesh.local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name   string
+		server *AgentServer
+		want   string
+	}{
+		{"SPIRE on", &AgentServer{nodeIdentity: &ids}, "spiffe://omnimesh.local/ns/prod/sa/orders"},
+		{"SPIRE off", &AgentServer{}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			snapshot := scopeToProto(&model.AgentScope{Services: []model.Service{
+				{ID: model.ServiceID{Namespace: "prod", Name: "orders"}},
+			}})
+			tt.server.setServiceSPIFFEIDs(snapshot.Services)
+			if got := snapshot.Services[0].GetSpiffeId(); got != tt.want {
+				t.Errorf("spiffe_id = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

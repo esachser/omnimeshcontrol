@@ -1089,13 +1089,17 @@ func (x *SelectorSet) GetSelectors() []string {
 }
 
 type ServiceInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Protocol      string                 `protobuf:"bytes,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
-	MeshAddr      string                 `protobuf:"bytes,4,opt,name=mesh_addr,json=meshAddr,proto3" json:"mesh_addr,omitempty"`
-	Port          int32                  `protobuf:"varint,5,opt,name=port,proto3" json:"port,omitempty"`
-	SelectorSets  []*SelectorSet         `protobuf:"bytes,6,rep,name=selector_sets,json=selectorSets,proto3" json:"selector_sets,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Namespace    string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	Name         string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Protocol     string                 `protobuf:"bytes,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	MeshAddr     string                 `protobuf:"bytes,4,opt,name=mesh_addr,json=meshAddr,proto3" json:"mesh_addr,omitempty"`
+	Port         int32                  `protobuf:"varint,5,opt,name=port,proto3" json:"port,omitempty"`
+	SelectorSets []*SelectorSet         `protobuf:"bytes,6,rep,name=selector_sets,json=selectorSets,proto3" json:"selector_sets,omitempty"`
+	// spiffe_id is the identity the service's processes hold. A caller requires
+	// exactly this identity from the agent that receives the service's traffic
+	// (RFC-0007). Empty when SPIRE is disabled.
+	SpiffeId      string `protobuf:"bytes,7,opt,name=spiffe_id,json=spiffeId,proto3" json:"spiffe_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1170,6 +1174,13 @@ func (x *ServiceInfo) GetSelectorSets() []*SelectorSet {
 		return x.SelectorSets
 	}
 	return nil
+}
+
+func (x *ServiceInfo) GetSpiffeId() string {
+	if x != nil {
+		return x.SpiffeId
+	}
+	return ""
 }
 
 type RouteInfo struct {
@@ -2408,14 +2419,15 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"+\n" +
 	"\vSelectorSet\x12\x1c\n" +
-	"\tselectors\x18\x01 \x03(\tR\tselectors\"\xcb\x01\n" +
+	"\tselectors\x18\x01 \x03(\tR\tselectors\"\xe8\x01\n" +
 	"\vServiceInfo\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bprotocol\x18\x03 \x01(\tR\bprotocol\x12\x1b\n" +
 	"\tmesh_addr\x18\x04 \x01(\tR\bmeshAddr\x12\x12\n" +
 	"\x04port\x18\x05 \x01(\x05R\x04port\x12=\n" +
-	"\rselector_sets\x18\x06 \x03(\v2\x18.omnimesh.v1.SelectorSetR\fselectorSets\"\x8e\x01\n" +
+	"\rselector_sets\x18\x06 \x03(\v2\x18.omnimesh.v1.SelectorSetR\fselectorSets\x12\x1b\n" +
+	"\tspiffe_id\x18\a \x01(\tR\bspiffeId\"\x8e\x01\n" +
 	"\tRouteInfo\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12!\n" +
 	"\fservice_name\x18\x02 \x01(\tR\vserviceName\x12@\n" +

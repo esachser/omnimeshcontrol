@@ -113,7 +113,7 @@ func (m *SpireIdentityManager) Close() error {
 func (m *SpireIdentityManager) RegisterWorkload(ctx context.Context, identity model.ServiceIdentity) error {
 	spiffeIDStr := strings.TrimSpace(identity.SPIFFEID)
 	if spiffeIDStr == "" {
-		spiffeIDStr = fmt.Sprintf("spiffe://%s/ns/%s/sa/%s", m.cfg.TrustDomain, identity.ServiceID.Namespace, identity.ServiceID.Name)
+		spiffeIDStr = model.ServiceSPIFFEID(m.cfg.TrustDomain, identity.ServiceID)
 	}
 	m.logger.Info("registering workload in SPIRE", "service", identity.ServiceID, "spiffeID", spiffeIDStr)
 
@@ -181,7 +181,7 @@ func (m *SpireIdentityManager) RegisterWorkload(ctx context.Context, identity mo
 
 // DeregisterWorkload removes the SPIFFE identity for a mesh service.
 func (m *SpireIdentityManager) DeregisterWorkload(ctx context.Context, serviceID model.ServiceID) error {
-	spiffeIDStr := fmt.Sprintf("spiffe://%s/ns/%s/sa/%s", m.cfg.TrustDomain, serviceID.Namespace, serviceID.Name)
+	spiffeIDStr := model.ServiceSPIFFEID(m.cfg.TrustDomain, serviceID)
 	m.logger.Info("deregistering workload from SPIRE", "serviceID", serviceID, "spiffeID", spiffeIDStr)
 
 	spiffeID, err := parseSPIFFEID(spiffeIDStr)

@@ -122,6 +122,10 @@ message ServiceInfo {
   string mesh_addr = 4;
   int32 port = 5;
   repeated SelectorSet selector_sets = 6;
+  // spiffe_id is the identity the service's processes hold. A caller requires
+  // exactly this identity from the agent that receives the service's traffic
+  // (RFC-0007). Empty when SPIRE is disabled.
+  string spiffe_id = 7;
 }
 
 message RouteInfo {

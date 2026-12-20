@@ -94,7 +94,11 @@ The selector must be one that SPIRE's workload attestor produces. On Windows the
 
 The control plane keeps no list of the services each node may announce. A grant list per node would be one more thing to administer and would add little security. Instead, the right to serve a service is the right to hold that service's SVID, which only the service's own SPIRE selectors decide:
 
-- **Data path (E04-3).** The receiving agent presents the destination service's SVID, fetched for the process behind the service port, and the calling agent requires exactly that identity. A node that falsely announces a service receives connections but cannot complete the handshake, so it sees no data.
+- **Data path (E04-3, implemented).** The receiving agent presents the destination service's SVID, fetched for the process behind the service port, and the calling agent requires exactly that identity. A node that falsely announces a service receives connections but cannot complete the handshake, so it sees no data.
+  - The control plane sends each service's SPIFFE ID in `ServiceInfo.spiffe_id`; the format lives only in `model.ServiceSPIFFEID`.
+  - The caller sends a hash of that ID as the TLS server name (`<32 hex>.hbone.omnimesh.invalid`), so the name is a valid DNS label and does not show the service name on the wire. It accepts only a leaf certificate whose single URI SAN is the ID, and the ID is part of its connection cache key.
+  - The receiving agent finds the process listening on each local service's port (the TCP table on Windows, `/proc` on Linux), asks SPIRE for its SVID with the Delegated Identity API, and answers with the one whose ID matches the server name. A tunnel on that connection may only reach that service.
+  - Limits: the service's process must listen in the agent's network namespace, one process per port. macOS has no lookup yet (E13). There is no transition mode, so all agents must be upgraded together.
 - **Announcement (E06-2).** The agent proves each service it announces with a short-lived JWT-SVID of that service, whose audience is the control plane. The control plane verifies it against the trust bundle and drops services without a valid proof, so a false announcement cannot divert traffic either.
 
 ### Agent side

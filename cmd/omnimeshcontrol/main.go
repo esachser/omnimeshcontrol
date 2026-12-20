@@ -21,6 +21,7 @@ import (
 	"time"
 
 	omnimeshv1 "github.com/esachser/omnimeshcontrol/api/gen/omnimesh/v1"
+	"github.com/esachser/omnimeshcontrol/internal/adapter/config"
 	"github.com/esachser/omnimeshcontrol/internal/adapter/inbound/grpcadapter"
 	"github.com/esachser/omnimeshcontrol/internal/adapter/inbound/httpadapter"
 	"github.com/esachser/omnimeshcontrol/internal/adapter/outbound/etcddns"
@@ -59,6 +60,13 @@ func run(logger *slog.Logger) error {
 	defer stop()
 
 	// --- Configuration (from env or defaults) ---
+	// Settings moved to the adapter config loader (file, then environment). The
+	// rest are still read from the environment below (roadmap E16-10).
+	appCfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
 	listenCfg := grpcadapter.ListenConfig{
 		ControlAddr: envOrDefault("OMNIMESH_GRPC_ADDR", grpcadapter.DefaultControlAddr),
 		AgentAddr:   envOrDefault("OMNIMESH_AGENT_GRPC_ADDR", grpcadapter.DefaultAgentAddr),
@@ -275,7 +283,7 @@ func run(logger *slog.Logger) error {
 	if spireEnabled {
 		// SPIRE decides which machine gets which node SVID; this checks each agent
 		// presents the one of the node it registers as.
-		nodeIdentity, err := model.NewNodeIdentity(os.Getenv("OMNIMESH_NODE_SPIFFE_ID_TEMPLATE"), spireTrustDomain)
+		nodeIdentity, err := model.NewNodeIdentity(appCfg.NodeIdentity.SPIFFEIDTemplate, spireTrustDomain)
 		if err != nil {
 			return fmt.Errorf("node identity: %w", err)
 		}

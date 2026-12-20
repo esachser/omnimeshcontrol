@@ -41,6 +41,7 @@ The authorization logic exists twice, in the control plane evaluator and in the 
 - [ ] E16-7 Grafana dashboards and alert rules, tested in the lab
 - [ ] E16-8 Limits for metric series, and guidance
 - [ ] E16-9 Driver counters as metrics
+- [ ] E16-10 One configuration loader for the control plane: `cmd/omnimeshcontrol/main.go` still reads about 27 environment variables directly. Move them to `internal/adapter/config` (YAML file from `--config` or `OMNIMESH_CONFIG`, environment overrides, validated once at startup), keeping every existing variable working. The node identity template already uses it (E06-1)
 
 ## Done when
 

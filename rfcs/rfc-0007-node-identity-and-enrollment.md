@@ -24,7 +24,7 @@ spiffe://<trust domain>/omnimesh/node/<node id>
 ```
 
 - The path lies outside `ns/<namespace>/sa/<service>`, so a node is never mistaken for a service, and service policies never match a node.
-- The format is a template, `OMNIMESH_NODE_SPIFFE_ID_TEMPLATE`, with the placeholders `{trust_domain}` and `{node_id}`. The default is `spiffe://{trust_domain}/omnimesh/node/{node_id}`.
+- The format is a template with the placeholders `{trust_domain}` and `{node_id}`: `nodeIdentity.spiffeIdTemplate` in the control plane configuration file (`OMNIMESH_CONFIG`, see `configs/omnimeshcontrol.example.yaml`), overridden by `OMNIMESH_NODE_SPIFFE_ID_TEMPLATE`. The default is `spiffe://{trust_domain}/omnimesh/node/{node_id}`.
 - A node id is 1 to 253 letters, digits, `.`, `-` or `_`, and not `.` or `..`. Kubernetes node names fit, and an id cannot change the path.
 
 ### SPIRE is the single point of admission
@@ -99,7 +99,7 @@ At startup the agent compares its own SVID with the identity of its configured n
 - **An operator step per server.** Outside Kubernetes, each node needs a SPIRE entry before it can join. This is the intended admission step; E06-2 makes it a single command.
 - **Node ids are restricted.** Ids with other characters (spaces, `/`, `:`) are now rejected. Such ids were already unsafe in storage keys and SPIFFE paths.
 - **A renamed node is a new node.** The identity is the node id, so changing the id needs a new entry.
-- **Template changes need care.** Changing `OMNIMESH_NODE_SPIFFE_ID_TEMPLATE` requires new SPIRE entries for every node. Mixed templates are not supported.
+- **Template changes need care.** Changing the template requires new SPIRE entries for every node. Mixed templates are not supported.
 - **Development without SPIRE has no admission.** This is accepted for development only. E05 covers refusing anonymous access in default installations.
 
 ## Alternatives Considered

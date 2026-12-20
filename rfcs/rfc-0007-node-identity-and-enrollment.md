@@ -1,0 +1,115 @@
+# RFC-0007: Node Identity and Enrollment
+
+Status: **Accepted** (2026-12-20). The check at connect time is implemented by roadmap task E06-1. Automated enrollment is planned in E06-2 and E12.
+
+## Problem Statement
+
+Each Omnimesh agent opens one stream to the control plane and registers with a node id taken from its own configuration. Until E06-1 the control plane logged the agent's SPIFFE ID but never compared it with that node id. Any agent holding a valid certificate of the trust domain could register as any node. It then received that node's configuration and the traffic routed to its services.
+
+Two later checks depend on knowing which node an agent really is:
+
+- E04-3: an agent verifies that the node it dials is the node it meant to reach.
+- E04-10: a receiving agent verifies the source node a tunnel claims, so label rules hold between instances of one service.
+
+Adding a node to the mesh must therefore be a deliberate, auditable act. This also applies when nodes come and go on their own, as in an autoscaled Kubernetes cluster.
+
+## Proposal
+
+### One identity per node
+
+The agent of node `<node id>` holds the SVID
+
+```
+spiffe://<trust domain>/omnimesh/node/<node id>
+```
+
+- The path lies outside `ns/<namespace>/sa/<service>`, so a node is never mistaken for a service, and service policies never match a node.
+- The format is a template with the placeholders `{trust_domain}` and `{node_id}`: `nodeIdentity.spiffeIdTemplate` in the control plane configuration file (`OMNIMESH_CONFIG`, see `configs/omnimeshcontrol.example.yaml`), overridden by `OMNIMESH_NODE_SPIFFE_ID_TEMPLATE`. The default is `spiffe://{trust_domain}/omnimesh/node/{node_id}`.
+- A node id is 1 to 253 letters, digits, `.`, `-` or `_`, and not `.` or `..`. Kubernetes node names fit, and an id cannot change the path.
+
+### SPIRE is the single point of admission
+
+The control plane keeps **no list of nodes**. SPIRE decides which machine receives which node SVID, through node attestation and registration entries. When an agent connects with SPIRE enabled, the control plane:
+
+1. Rejects a malformed node id (`InvalidArgument`).
+2. Fills the template with the node id the agent registers with, and requires the peer's SPIFFE ID to be exactly that (`PermissionDenied` otherwise).
+
+So a node enters the mesh only through a SPIRE entry. Deleting the entry removes it: its SVID is not renewed and expires within its short lifetime.
+
+With SPIRE disabled (development only), no identity exists. Agents still register, and each stream logs a warning that the node identity was not checked.
+
+```mermaid
+sequenceDiagram
+    participant Op as Operator or automation
+    participant SS as SPIRE server
+    participant SA as SPIRE agent (on the node)
+    participant DP as Omnimesh agent
+    participant CP as Control plane
+    Op->>SS: entry: .../omnimesh/node/<node id> for the agent process
+    SA->>SS: node attestation (k8s_psat, TPM, x509pop, cloud identity)
+    DP->>SA: fetch own SVID (workload API)
+    SA-->>DP: spiffe://<td>/omnimesh/node/<node id>
+    DP->>CP: mTLS stream, RegisterNode(node id)
+    CP->>CP: peer SPIFFE ID == template(node id)?
+    CP-->>DP: snapshot, or PermissionDenied
+```
+
+### Enrollment on Kubernetes, including autoscaled nodes
+
+1. The SPIRE agent DaemonSet attests each node with the Kubernetes PSAT attestor (`k8s_psat`). A node added by the autoscaler attests itself; nobody acts.
+2. The Omnimesh agent runs as a DaemonSet. Its node id is the Kubernetes node name (`spec.nodeName`, through the downward API).
+3. One `ClusterSPIFFEID` rule in the SPIRE Controller Manager gives the agent pods its identity, restricted to the agent's namespace and service account:
+
+```yaml
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: omnimesh-node-agent
+spec:
+  spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/omnimesh/node/{{ .PodSpec.NodeName }}"
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: omnimesh-system
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: omnimeshdp
+```
+
+The deliberate act is admitting the cluster: writing this rule and the SPIRE trust for the cluster. Nodes added later join on their own, and only as themselves, because a pod can only get the name of the node it runs on. Using `{{ .PodSpec.NodeName }}` in the template must be confirmed on a test cluster (roadmap E12-5). The official examples show only namespace and service account.
+
+### Enrollment of Windows and Linux servers
+
+Each server gets one registration entry, parented to the SPIRE agent ID of that machine. That ID comes from a node attestor that proves the machine: `x509pop`, `tpm_devid`, or a cloud identity (`aws_iid`, `azure_msi`, `gcp_iit`).
+
+```
+spire-server entry create \
+  -parentID spiffe://omnimesh.local/spire/agent/x509pop/<fingerprint> \
+  -spiffeID spiffe://omnimesh.local/omnimesh/node/<node id> \
+  -selector windows:process-name:omnimeshdp.exe
+```
+
+The control plane already calls the SPIRE server API to register services. Roadmap E06-2 adds `omnimeshctl node enroll <node id>`, which creates this entry and records the services the node may announce. Enrollment then becomes one audited command.
+
+### Agent side
+
+At startup the agent compares its own SVID with the identity of its configured node id. If they differ, it stops with a message that names both, instead of being refused by the control plane on every retry.
+
+## Drawbacks and Trade-offs
+
+- **An operator step per server.** Outside Kubernetes, each node needs a SPIRE entry before it can join. This is the intended admission step; E06-2 makes it a single command.
+- **Node ids are restricted.** Ids with other characters (spaces, `/`, `:`) are now rejected. Such ids were already unsafe in storage keys and SPIFFE paths.
+- **A renamed node is a new node.** The identity is the node id, so changing the id needs a new entry.
+- **Template changes need care.** Changing the template requires new SPIRE entries for every node. Mixed templates are not supported.
+- **Development without SPIRE has no admission.** This is accepted for development only. E05 covers refusing anonymous access in default installations.
+
+## Alternatives Considered
+
+- **A node registry in the control plane**, mapping node ids to allowed SPIFFE IDs. This gives two sources of truth that can disagree, and autoscaled nodes would need to be added to it by some controller anyway. SPIRE already attests machines, so it is the better single point.
+- **Trusting the SPIRE agent's own ID** (`spiffe://<td>/spire/agent/...`). Its format depends on the attestor and does not carry the Omnimesh node id.
+
+## References
+
+- RFC-0001: Initial design (SPIFFE identities and mTLS)
+- RFC-0004: Authorization (service identities)
+- Roadmap: E06-1, E06-2, E04-3, E04-10, E12-5
+- SPIRE Controller Manager, `ClusterSPIFFEID`: https://github.com/spiffe/spire-controller-manager

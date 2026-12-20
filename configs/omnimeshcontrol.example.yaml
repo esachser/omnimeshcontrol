@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Example control plane configuration. Point OMNIMESH_CONFIG at a copy.
+# Environment variables override these values. Only the settings below are read
+# from this file so far; the others are still environment variables (roadmap E16-10).
+
+nodeIdentity:
+  # SPIFFE ID each node's agent must present when SPIRE is enabled (RFC-0007).
+  # Overridden by OMNIMESH_NODE_SPIFFE_ID_TEMPLATE.
+  spiffeIdTemplate: "spiffe://{trust_domain}/omnimesh/node/{node_id}"

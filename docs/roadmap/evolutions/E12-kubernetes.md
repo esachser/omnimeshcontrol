@@ -42,7 +42,7 @@ Recommendation: Linux nodes in 1.0, Windows nodes as a preview.
 - [ ] E12-2 Signed multi-architecture images for agent and control plane
 - [ ] E12-3 Helm chart: control plane, agent DaemonSet, SPIRE as an option
 - [ ] E12-4 Pod traffic capture, opt-in by namespace label
-- [ ] E12-5 Pod identity through SPIRE
+- [ ] E12-5 Pod identity through SPIRE, and node identity for the agent DaemonSet with one `ClusterSPIFFEID` rule using `{{ .PodSpec.NodeName }}` (RFC-0007; confirm the template variable)
 - [ ] E12-6 Discovery controller, in both directions
 - [ ] E12-7 CRDs with validation, and status on each resource
 - [ ] E12-8 Gateway API HTTPRoute attached to Services; run the mesh conformance tests

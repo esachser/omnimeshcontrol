@@ -33,6 +33,13 @@ var (
 	ErrNodeNotFound = errors.New("node not found")
 	// ErrNodeAlreadyRegistered indicates a node with the same ID is already registered.
 	ErrNodeAlreadyRegistered = errors.New("node already registered")
+	// ErrInvalidNodeID indicates a node id that cannot be used in a SPIFFE ID path.
+	ErrInvalidNodeID = errors.New("invalid node id")
+	// ErrInvalidNodeIdentityTemplate indicates an unusable node SPIFFE ID template.
+	ErrInvalidNodeIdentityTemplate = errors.New("invalid node identity template")
+	// ErrNodeIdentityMismatch indicates an agent whose SPIFFE ID does not name the
+	// node it registers as.
+	ErrNodeIdentityMismatch = errors.New("node identity does not match node id")
 )
 
 // IP allocation errors.

@@ -31,8 +31,8 @@ All from reading the code.
 
 ## Tasks
 
-- [ ] E06-1 Bind the SPIFFE ID to the node id (1)
-- [ ] E06-2 Authorize announced services per node (1)
+- [x] E06-1 Bind the SPIFFE ID to the node id (1). Node identity and enrollment are in [RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md)
+- [ ] E06-2 Authorize announced services per node (1), with `omnimeshctl node enroll <node id>` creating the node's SPIRE entry (RFC-0007)
 - [ ] E06-3 One sender and one queue per stream (2, 5)
 - [ ] E06-4 Versioned snapshot and updates, with acknowledgement (3)
 - [ ] E06-5 Check that the stream is still current on cleanup (4)

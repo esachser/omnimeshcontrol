@@ -38,6 +38,7 @@ import (
 	"github.com/esachser/omnimeshcontrol/internal/application/scope"
 	"github.com/esachser/omnimeshcontrol/internal/application/service"
 	"github.com/esachser/omnimeshcontrol/internal/application/telemetry"
+	"github.com/esachser/omnimeshcontrol/internal/domain/model"
 	domainservice "github.com/esachser/omnimeshcontrol/internal/domain/service"
 	"github.com/esachser/omnimeshcontrol/internal/port/outbound"
 	"google.golang.org/grpc"
@@ -271,6 +272,16 @@ func run(logger *slog.Logger) error {
 	controlServer.SetTelemetry(metricsRec, traceExp)
 	agentServer := grpcadapter.NewAgentServer(nodeApp, healthApp, scopeApp, routeApp, logger)
 	agentServer.SetTelemetry(metricsRec, traceExp)
+	if spireEnabled {
+		// SPIRE decides which machine gets which node SVID; this checks each agent
+		// presents the one of the node it registers as.
+		nodeIdentity, err := model.NewNodeIdentity(os.Getenv("OMNIMESH_NODE_SPIFFE_ID_TEMPLATE"), spireTrustDomain)
+		if err != nil {
+			return fmt.Errorf("node identity: %w", err)
+		}
+		agentServer.RequireNodeIdentity(nodeIdentity)
+		logger.Info("agents must present their node SPIFFE ID", "template", nodeIdentity.Template(), "trustDomain", spireTrustDomain)
+	}
 
 	routeApp.SetScopeDistributor(agentServer)
 	routeApp.SetNodeTracker(nodeTracker)

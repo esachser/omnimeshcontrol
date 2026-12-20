@@ -33,6 +33,8 @@ type AgentServer struct {
 	logger         *slog.Logger
 	metrics        outbound.MetricsRecorder
 	tracer         outbound.TraceExporter
+	// nodeIdentity, when set, requires each agent's SPIFFE ID to name its node.
+	nodeIdentity *model.NodeIdentity
 
 	mu                  sync.RWMutex
 	activeStreams       map[string]omnimeshv1.AgentService_AgentStreamServer
@@ -63,6 +65,32 @@ func NewAgentServer(
 	}
 }
 
+// RequireNodeIdentity makes every agent stream present the SPIFFE ID of the node
+// it registers as, as defined by ids. Call it before serving, when agents connect
+// over mTLS. Without it, node identities are not checked.
+func (s *AgentServer) RequireNodeIdentity(ids model.NodeIdentity) {
+	s.nodeIdentity = &ids
+}
+
+// peerSPIFFEID returns the SPIFFE ID of the leaf certificate the peer presented
+// over mTLS, or "" when there is none.
+func peerSPIFFEID(ctx context.Context) string {
+	p, ok := peer.FromContext(ctx)
+	if !ok {
+		return ""
+	}
+	tlsInfo, ok := p.AuthInfo.(credentials.TLSInfo)
+	if !ok || len(tlsInfo.State.PeerCertificates) == 0 {
+		return ""
+	}
+	for _, uri := range tlsInfo.State.PeerCertificates[0].URIs {
+		if uri.Scheme == "spiffe" {
+			return uri.String()
+		}
+	}
+	return ""
+}
+
 // SetTelemetry injects optional metrics and tracing ports into the server.
 func (s *AgentServer) SetTelemetry(metrics outbound.MetricsRecorder, tracer outbound.TraceExporter) {
 	s.metrics = telemetry.EnsureMetrics(metrics)
@@ -86,26 +114,21 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 		return status.Error(codes.InvalidArgument, "first message must be RegisterNodeRequest")
 	}
 
-	// Extract SPIFFE SVID from mTLS peer certificates if present
-	var spiffeID string
-	if p, ok := peer.FromContext(ctx); ok {
-		if tlsInfo, ok := p.AuthInfo.(credentials.TLSInfo); ok {
-			for _, cert := range tlsInfo.State.PeerCertificates {
-				for _, uri := range cert.URIs {
-					if uri.Scheme == "spiffe" {
-						spiffeID = uri.String()
-						break
-					}
-				}
-			}
-		}
+	nodeID := reg.NodeId
+	if err := model.ValidateNodeID(nodeID); err != nil {
+		return status.Errorf(codes.InvalidArgument, "register node: %v", err)
 	}
 
-	nodeID := reg.NodeId
-	if spiffeID != "" {
-		s.logger.Info("agent stream opened with SPIFFE SVID", "nodeID", nodeID, "addr", reg.Addr, "spiffeID", spiffeID)
+	spiffeID := peerSPIFFEID(ctx)
+	if s.nodeIdentity != nil {
+		if err := s.nodeIdentity.Verify(nodeID, spiffeID); err != nil {
+			s.logger.Warn("agent stream refused: SPIFFE ID does not name the node",
+				"nodeID", nodeID, "addr", reg.Addr, "spiffeID", spiffeID, "error", err)
+			return status.Errorf(codes.PermissionDenied, "register node: %v", err)
+		}
+		s.logger.Info("agent stream opened with a verified node identity", "nodeID", nodeID, "addr", reg.Addr, "spiffeID", spiffeID)
 	} else {
-		s.logger.Info("agent stream opened", "nodeID", nodeID, "addr", reg.Addr)
+		s.logger.Warn("agent stream opened without node identity check (SPIRE disabled)", "nodeID", nodeID, "addr", reg.Addr)
 	}
 
 	platform := platformFromString(reg.Platform)

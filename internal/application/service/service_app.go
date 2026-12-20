@@ -125,7 +125,7 @@ func (s *ServiceAppService) Apply(ctx context.Context, service *model.Service) e
 
 	// Register SPIFFE identity.
 	if s.identity != nil {
-		spiffeID := fmt.Sprintf("spiffe://%s/ns/%s/sa/%s", s.trustDomain, service.ID.Namespace, service.ID.Name)
+		spiffeID := model.ServiceSPIFFEID(s.trustDomain, service.ID)
 		identity := model.ServiceIdentity{
 			SPIFFEID:     spiffeID,
 			ServiceID:    service.ID,

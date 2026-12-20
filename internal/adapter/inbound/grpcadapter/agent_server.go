@@ -196,6 +196,7 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 		s.logger.Warn("failed to get agent scope", "nodeID", nodeID, "error", err)
 	} else {
 		snapshot := scopeToProto(scope)
+		s.setServiceSPIFFEIDs(snapshot.Services)
 		if err := stream.Send(&omnimeshv1.AgentStreamResponse{
 			Payload: &omnimeshv1.AgentStreamResponse_ScopeSnapshot{ScopeSnapshot: snapshot},
 		}); err != nil {
@@ -422,6 +423,7 @@ func (s *AgentServer) PushUpdate(ctx context.Context, nodeID string, update mode
 	}
 
 	protoUpdate := scopeUpdateToProto(update)
+	s.setServiceSPIFFEIDs(protoUpdate.Services)
 
 	if err := stream.Send(&omnimeshv1.AgentStreamResponse{
 		Payload: &omnimeshv1.AgentStreamResponse_ScopeUpdate{ScopeUpdate: protoUpdate},
@@ -493,6 +495,19 @@ func scopeUpdateToProto(update model.ScopeUpdate) *omnimeshv1.ScopeUpdate {
 	}
 
 	return protoUpdate
+}
+
+// setServiceSPIFFEIDs fills in each service's SPIFFE ID, which callers require
+// from the receiving agent (RFC-0007). It needs the trust domain, which is only
+// known when SPIRE is enabled; otherwise the IDs stay empty.
+func (s *AgentServer) setServiceSPIFFEIDs(services []*omnimeshv1.ServiceInfo) {
+	if s.nodeIdentity == nil {
+		return
+	}
+	td := s.nodeIdentity.TrustDomain()
+	for _, info := range services {
+		info.SpiffeId = model.ServiceSPIFFEID(td, model.ServiceID{Namespace: info.Namespace, Name: info.Name})
+	}
 }
 
 func serviceToAgentProto(svc model.Service) *omnimeshv1.ServiceInfo {
@@ -777,6 +792,7 @@ func (s *AgentServer) BroadcastUpdate(ctx context.Context, update model.ScopeUpd
 	s.mu.RUnlock()
 
 	protoUpdate := scopeUpdateToProto(update)
+	s.setServiceSPIFFEIDs(protoUpdate.Services)
 
 	var (
 		errs []error

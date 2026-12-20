@@ -76,3 +76,10 @@ func TestNodeIdentity_Verify(t *testing.T) {
 		})
 	}
 }
+
+func TestServiceSPIFFEID(t *testing.T) {
+	got := ServiceSPIFFEID("omnimesh.local", ServiceID{Namespace: "prod", Name: "orders"})
+	if want := "spiffe://omnimesh.local/ns/prod/sa/orders"; got != want {
+		t.Errorf("ServiceSPIFFEID() = %q, want %q", got, want)
+	}
+}

@@ -50,6 +50,9 @@ func NewNodeIdentity(template, trustDomain string) (NodeIdentity, error) {
 // Template returns the template in use.
 func (n NodeIdentity) Template() string { return n.template }
 
+// TrustDomain returns the trust domain node and service identities belong to.
+func (n NodeIdentity) TrustDomain() string { return n.trustDomain }
+
 // ExpectedID returns the SPIFFE ID the agent of nodeID must present.
 func (n NodeIdentity) ExpectedID(nodeID string) (string, error) {
 	if err := ValidateNodeID(nodeID); err != nil {

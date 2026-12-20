@@ -7,6 +7,13 @@ import (
 	"strings"
 )
 
+// ServiceSPIFFEID returns the SPIFFE ID of a mesh service in trustDomain:
+// spiffe://<trust domain>/ns/<namespace>/sa/<name>. It is the one place that
+// defines the format.
+func ServiceSPIFFEID(trustDomain string, id ServiceID) string {
+	return fmt.Sprintf("spiffe://%s/ns/%s/sa/%s", trustDomain, id.Namespace, id.Name)
+}
+
 // ServiceIdentity represents the SPIFFE identity of a service in the mesh.
 // Each service receives a SPIFFE Verifiable Identity Document (SVID) that
 // enables mTLS authentication.

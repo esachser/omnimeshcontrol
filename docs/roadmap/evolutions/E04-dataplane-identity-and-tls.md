@@ -18,8 +18,8 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 | --- | --- | --- | --- |
 | 1 | TLS clients are cached by the **memory address** of the TLS configuration, and a new configuration is built per call. | `hbone/client.go` `getClient` | No connection reuse, unbounded memory growth and, if an address is reused after garbage collection, a connection could go out with **another service's identity**. Reproduced in a test (41 of 320 parallel tunnels) and fixed in E04-1 |
 | 2 | The certificate cache is keyed by process id only and never pruned. | `spiffe/delegated_provider.go` | A new process that gets a recycled id may receive the previous one's identity. Fixed in E04-2 |
-| 3 | The client accepts any certificate of the trust domain as the destination. | `delegated_provider.go` | Any workload with a certificate can pose as a destination node |
-| 4 | With no bundle source, `InsecureSkipVerify` is set. | same | The server is not verified at all |
+| 3 | The client accepts any certificate of the trust domain as the destination. | `delegated_provider.go` | Any workload with a certificate can pose as a destination node. Fixed in E04-3: the caller requires the destination service's own SVID |
+| 4 | With no bundle source, `InsecureSkipVerify` is set. | same | The server is not verified at all. Fixed in E04-3: no mTLS client is built without a bundle |
 | 5 | If server TLS cannot be set up, the error is swallowed and the server can run in clear text, where the caller identity is read from a plain header. | `orchestrator.go`, `hbone/server.go` | Spoofable identity. The engine denies unverified callers by default when SPIRE is on, which limits the damage. Fixed in E04-4: the agent no longer starts |
 | 6 | When the service id is missing or unknown, the server dials the address given by the caller. | `hbone/server.go` | With a policy that allows any destination, or in permissive or dry-run mode, the node becomes an open relay. Strict mode without such a policy denies it. Fixed in E04-5 |
 | 7 | Port rules use the port that the **caller claims** in `x-omnimesh-real-dest`, while the connection goes to the registered service port. | same | `destinationPorts` restrictions can be bypassed. Fixed in E04-5 |
@@ -40,7 +40,7 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 
 - [x] E04-1 Fix the TLS client cache, with a test that runs two identities in parallel (1)
 - [x] E04-2 Fix and prune the certificate cache (2)
-- [ ] E04-3 Verify the destination's identity (3, 4): the receiving agent presents the destination service's SVID, the caller requires exactly that identity, and the expected identity becomes part of the TLS client cache key ([RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md))
+- [x] E04-3 Verify the destination's identity (3, 4): the receiving agent presents the destination service's SVID, the caller requires exactly that identity, and the expected identity becomes part of the TLS client cache key ([RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md))
 - [x] E04-4 Fail closed on TLS and SPIRE errors, with one explicit development flag (5)
 - [x] E04-5 Remove dialing by header (6) and authorize on the dialed port (7)
 - [x] E04-6 Decide the meaning of a `DRY_RUN` policy (8). Decided on 2026-12-18: log only, never change the result

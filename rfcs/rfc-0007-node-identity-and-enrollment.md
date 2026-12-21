@@ -119,6 +119,18 @@ The control plane keeps no list of the services each node may announce. A grant 
   - An agent that cannot prove a service yet, for example because its process has not started, tries again every 5 seconds and announces it once it can.
   - Limits: the proof is checked when a service is announced, not continuously. If the service stops later, health checks and the data path check above cover it. The agent is not told when the control plane refuses a service. With SPIRE enabled, agents without this change get no routes, so both sides must be upgraded together. Without SPIRE, nothing is checked.
 
+### When a node was taken over
+
+Somebody with administrator rights on a node can use the identities SPIRE gives to that node: the node's own and those of the services that run on it. They can do that without the Omnimesh agent, and also after they cut the node's connection to the control plane. They cannot use identities of other services, and other nodes keep applying their own policies. What ends their access is ending the identities:
+
+1. Find the SPIFFE ID of the node's SPIRE agent with `spire-server agent list`, and ban it with `spire-server agent ban -spiffeID <id>`. A ban lasts until the agent is deleted in SPIRE. Do not use `agent evict`, because an evicted agent can attest again.
+2. If the node had its own SPIRE entry (Windows and Linux servers), delete it.
+3. The certificates the node already has stay valid until they expire. So keep their lifetime short: set `default_x509_svid_ttl` in the SPIRE server explicitly, for example to `1h`. The sample configuration that ships with SPIRE 1.15.5 uses `48h`.
+4. Until E04-11 is done, a connection that is already open stays usable after the certificate expired. Block the node in the network, or restart the agents it is connected to, to end it at once.
+5. Install the node again before it returns, and give the services that ran on it new secrets.
+
+A command that makes all other agents refuse a node at once is planned as E04-12.
+
 ### Agent side
 
 At startup the agent compares its own SVID with the identity of its configured node id. If they differ, it stops with a message that names both, instead of being refused by the control plane on every retry.

@@ -229,7 +229,7 @@ func run(logger *slog.Logger) error {
 	defer nodeTracker.Close()
 	nodeTracker.SetTelemetry(metricsRec, traceExp)
 
-	routeApp := route.NewRouteAppService(resourceStore, stateStore, targetApp, logger)
+	routeApp := route.NewRouteAppService(stateStore, logger)
 	routeApp.SetTelemetry(metricsRec, traceExp)
 	nodeApp := node.NewNodeAppService(stateStore, nodeTracker, routeApp, logger)
 	nodeApp.SetTelemetry(metricsRec, traceExp)
@@ -291,18 +291,10 @@ func run(logger *slog.Logger) error {
 		logger.Info("agents must present their node SPIFFE ID", "template", nodeIdentity.Template(), "trustDomain", spireTrustDomain)
 	}
 
-	routeApp.SetScopeDistributor(agentServer)
 	routeApp.SetNodeTracker(nodeTracker)
 	routeDistributor.SetScopeDistributor(agentServer)
 
-	nodeUpdates := node.NewNodeUpdateService(stateStore, agentServer, logger.WithGroup("node_updates"))
-	routeDistributor.SetNodeDrainChecker(nodeUpdates)
-
-	go func() {
-		if err := nodeUpdates.Run(ctx); err != nil {
-			logger.Warn("node updates stopped", "error", err)
-		}
-	}()
+	go agentServer.WatchConfigStatus(ctx)
 
 	namespaceUpdates := namespace.NewNamespaceUpdateService(resourceStore, agentServer, logger.WithGroup("namespace_updates"))
 	go func() {

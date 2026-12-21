@@ -20,8 +20,6 @@ type RouteManager interface {
 	ListByNode(ctx context.Context, nodeId string) ([]*model.TargetRoute, error)
 	// Delete removes a target route.
 	Delete(ctx context.Context, namespace, name, serviceName, nodeId string) error
-	// DeleteByNodeId removes all target routes for a given node id.
-	DeleteByNodeId(ctx context.Context, nodeId string) error
 	// ClearRoutes removes all target routes.
 	ClearRoutes(ctx context.Context) error
 }

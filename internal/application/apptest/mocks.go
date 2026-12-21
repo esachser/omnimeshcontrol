@@ -637,17 +637,6 @@ func (m *MockRouteManager) Delete(_ context.Context, namespace, name, serviceNam
 	return nil
 }
 
-func (m *MockRouteManager) DeleteByNodeId(_ context.Context, nodeId string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for key, r := range m.Routes {
-		if r.NodeID == nodeId {
-			delete(m.Routes, key)
-		}
-	}
-	return nil
-}
-
 func (m *MockRouteManager) ClearRoutes(_ context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

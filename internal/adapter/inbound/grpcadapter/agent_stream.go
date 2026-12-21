@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -41,16 +42,19 @@ type agentConn struct {
 	// are not queued while it is set, because that configuration is read later and
 	// so includes them.
 	needSnapshot bool
+	// config is what the agent has and has not applied, see config_status.go.
+	config configProgress
 }
 
 type queuedUpdate struct {
 	updateType string
-	msg        *omnimeshv1.AgentStreamResponse
+	// payload is shared by all agents that get the update.
+	payload *omnimeshv1.AgentStreamResponse_ScopeUpdate
 }
 
 // newAgentConn returns the sending side of stream. Its first message is the full
 // configuration.
-func newAgentConn(stream omnimeshv1.AgentService_AgentStreamServer, nodeID, addr, platform string) *agentConn {
+func newAgentConn(stream omnimeshv1.AgentService_AgentStreamServer, nodeID, addr, platform string, confirms bool) *agentConn {
 	ctx, cancel := context.WithCancelCause(stream.Context())
 	return &agentConn{
 		nodeID:       nodeID,
@@ -61,6 +65,7 @@ func newAgentConn(stream omnimeshv1.AgentService_AgentStreamServer, nodeID, addr
 		cancel:       cancel,
 		wake:         make(chan struct{}, 1),
 		needSnapshot: true,
+		config:       configProgress{confirms: confirms, waitingSince: time.Now()},
 	}
 }
 
@@ -72,6 +77,9 @@ func (c *agentConn) enqueue(update queuedUpdate) (overflowed bool) {
 	defer c.mu.Unlock()
 	if c.needSnapshot {
 		return false
+	}
+	if c.config.upToDate(len(c.queue)) {
+		c.config.waitingSince = time.Now()
 	}
 	if len(c.queue) >= agentQueueSize {
 		c.queue = nil
@@ -87,21 +95,25 @@ func (c *agentConn) enqueue(update queuedUpdate) (overflowed bool) {
 	return overflowed
 }
 
-// takeQueue empties the queue. When snapshot is true, the full configuration must
-// be read after this call and sent before any update queued from now on.
-func (c *agentConn) takeQueue() (updates []queuedUpdate, snapshot bool) {
+// next takes the next message to send and gives it its version. An update that is
+// returned is sent before any newer one. When snapshot is true, the full configuration
+// must be read after this call. Version 0 means that there is nothing to send.
+func (c *agentConn) next() (update queuedUpdate, snapshot bool, version uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	updates, snapshot = c.queue, c.needSnapshot
-	c.queue, c.needSnapshot = nil, false
-	return updates, snapshot
-}
-
-// snapshotNeeded reports whether the updates already taken are out of date.
-func (c *agentConn) snapshotNeeded() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.needSnapshot
+	switch {
+	case c.needSnapshot:
+		c.needSnapshot = false
+		snapshot = true
+	case len(c.queue) > 0:
+		update = c.queue[0]
+		c.queue[0] = queuedUpdate{}
+		c.queue = c.queue[1:]
+	default:
+		return queuedUpdate{}, false, 0
+	}
+	c.config.sent++
+	return update, snapshot, c.config.sent
 }
 
 // nodeSlot lets one stream at a time act for a node.
@@ -224,21 +236,22 @@ func (s *AgentServer) queueUpdate(ctx context.Context, conn *agentConn, update q
 // conn.ctx.
 func (s *AgentServer) runSender(conn *agentConn) error {
 	for {
-		updates, snapshot := conn.takeQueue()
-		if snapshot {
-			if err := s.sendSnapshot(conn); err != nil {
+		if conn.ctx.Err() != nil {
+			return context.Cause(conn.ctx)
+		}
+		update, snapshot, version := conn.next()
+		switch {
+		case version == 0:
+			select {
+			case <-conn.wake:
+			case <-conn.ctx.Done():
+			}
+		case snapshot:
+			if err := s.sendSnapshot(conn, version); err != nil {
 				return err
 			}
-			continue
-		}
-		for _, update := range updates {
-			if conn.ctx.Err() != nil {
-				return context.Cause(conn.ctx)
-			}
-			if conn.snapshotNeeded() {
-				break
-			}
-			if err := conn.stream.Send(update.msg); err != nil {
+		default:
+			if err := conn.stream.Send(&omnimeshv1.AgentStreamResponse{Payload: update.payload, Version: version}); err != nil {
 				return status.Errorf(codes.Unavailable, "send scope update: %v", err)
 			}
 			s.metrics.IncrCounter(conn.ctx, model.MetricCPScopeUpdatesTotal, map[string]string{
@@ -246,21 +259,13 @@ func (s *AgentServer) runSender(conn *agentConn) error {
 				"update_type": update.updateType,
 			})
 		}
-		if len(updates) > 0 {
-			continue
-		}
-		select {
-		case <-conn.wake:
-		case <-conn.ctx.Done():
-			return context.Cause(conn.ctx)
-		}
 	}
 }
 
 // sendSnapshot reads the agent's full configuration and sends it. An agent waits for
 // it before it applies any update, so when it cannot be read the stream must end and
 // the agent connect again.
-func (s *AgentServer) sendSnapshot(conn *agentConn) error {
+func (s *AgentServer) sendSnapshot(conn *agentConn, version uint64) error {
 	ctx, span := s.tracer.StartSpan(conn.ctx, "AgentService.SendScopeSnapshot", map[string]string{
 		"omnimesh.node": conn.nodeID,
 	})
@@ -279,6 +284,7 @@ func (s *AgentServer) sendSnapshot(conn *agentConn) error {
 	s.setServiceSPIFFEIDs(snapshot.Services)
 	if err := conn.stream.Send(&omnimeshv1.AgentStreamResponse{
 		Payload: &omnimeshv1.AgentStreamResponse_ScopeSnapshot{ScopeSnapshot: snapshot},
+		Version: version,
 	}); err != nil {
 		span.SetError(err)
 		return status.Errorf(codes.Unavailable, "send scope snapshot: %v", err)
@@ -350,15 +356,13 @@ func (s *AgentServer) BroadcastUpdate(ctx context.Context, update model.ScopeUpd
 	return nil
 }
 
-// newQueuedUpdate builds the message of an update. Agents share it, so it must not
+// newQueuedUpdate builds the payload of an update. Agents share it, so it must not
 // be changed afterwards.
 func (s *AgentServer) newQueuedUpdate(update model.ScopeUpdate) queuedUpdate {
 	protoUpdate := scopeUpdateToProto(update)
 	s.setServiceSPIFFEIDs(protoUpdate.Services)
 	return queuedUpdate{
 		updateType: scopeUpdateTypeString(update.Type),
-		msg: &omnimeshv1.AgentStreamResponse{
-			Payload: &omnimeshv1.AgentStreamResponse_ScopeUpdate{ScopeUpdate: protoUpdate},
-		},
+		payload:    &omnimeshv1.AgentStreamResponse_ScopeUpdate{ScopeUpdate: protoUpdate},
 	}
 }

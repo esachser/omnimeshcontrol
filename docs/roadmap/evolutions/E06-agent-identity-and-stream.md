@@ -24,6 +24,7 @@ All from reading the code.
 | 8 | The control plane's default Windows selector was `windows:process-name:<service>.exe`, which SPIRE's Windows attestor does not produce (found 2026-12-20, checked against SPIRE's attestor docs). Tests also used `unix:pid`, which does not exist either. | On Windows, the SPIRE entries created for services never matched a process, so no service received an SVID |
 | 9 | The snapshot includes the routes of nodes that are draining, and the later removal of those routes is not announced, because connected agents were told when the drain began (`scope_app.go`, `etcd_route_distributor.go`; found 2026-12-21). | An agent that gets a snapshot during a drain keeps routes to a node that is gone, until its next snapshot. Fixed: the snapshot leaves these routes out |
 | 10 | A node that drains and then registers again, before its old lease ends, still counts as draining in the control plane (`node_update_app.go`; found 2026-12-21). | When it later loses a route, agents are not told and keep the route. Fixed: registering again ends the drain |
+| 11 | Route changes were announced from three places (the route service, the etcd route watch and the node watch), with no order between them (`route_app.go`, `etcd_route_distributor.go`, `node_update_app.go`; found 2026-12-21). | When a node drains and quickly registers again, a late removal can delete its new routes in every agent until their next snapshot. In other orders agents keep a route to a node that is gone. Fixed: only the etcd route distributor announces route changes. It was reproduced only by a test that chooses the order of the events; 120 real drains on the old code did not show it |
 
 ## Proposal
 
@@ -37,7 +38,7 @@ All from reading the code.
 - [x] E06-1 Bind the SPIFFE ID to the node id (1). Node identity and enrollment are in [RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md)
 - [x] E06-2 Accept an announced service only with a valid JWT-SVID of that service, made for the announcing node (1). No per-node grant list (RFC-0007)
 - [x] E06-3 One sender and one queue per stream (2, 3, 5)
-- [ ] E06-4 Versioned snapshot and updates, with acknowledgement
+- [x] E06-4 Number the messages of each agent stream; agents confirm what they applied, and connect again when one is missing. The number is per connection; a mesh-wide version belongs to [E07](E07-control-plane-reliability-and-ha.md), and showing the status in `omnimeshctl` to E16-4. Route changes are announced from one place (11)
 - [x] E06-5 Check that the stream is still current on cleanup (4)
 - [x] E06-6 Fix the health cache (6)
 - [ ] E06-7 Backoff with jitter, and a snapshot on disk (7)

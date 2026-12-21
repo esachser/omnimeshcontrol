@@ -82,7 +82,7 @@ github.com/esachser/omnimeshcontrol/
 │   │   ├── namespace/        # NamespaceAppService
 │   │   ├── policy/           # TrafficPolicyAppService, TrafficPolicyUpdateService
 │   │   ├── authz/            # AuthzAppService, AuthzPolicyUpdateService
-│   │   ├── node/             # NodeAppService, NodeUpdateService
+│   │   ├── node/             # NodeAppService
 │   │   ├── health/           # HealthAppService, HealthUpdateService
 │   │   ├── route/            # RouteAppService, TargetAppService
 │   │   └── scope/            # AgentScopeAppService
@@ -335,9 +335,11 @@ spec:
 ### Dual-Plane gRPC Streaming & Scope Distribution
 - **Port 9090 (`ControlPlaneService`)**: Admin/Operator API for CLI commands (`apply`, `get`, `delete`, `list`). Listens only on the local machine by default.
 - **Port 9091 (`AgentService`)**: Bidirectional streaming endpoint (`AgentStream`).
-  - **Agent ➔ Control Plane**: `RegisterNodeRequest`, `HealthReport`, `UpdateNodeServicesRequest`, `DrainNodeRequest`.
+  - **Agent ➔ Control Plane**: `RegisterNodeRequest`, `HealthReport`, `UpdateNodeServicesRequest`, `DrainNodeRequest`, `ConfigConfirmation`.
   - **Control Plane ➔ Agent**: `ScopeSnapshot` (complete configuration on connect) and `ScopeUpdate` (`ADD`, `MODIFY`, `REMOVE` events for services, routes, policies, health, and authorization).
   - Each agent has its own queue of up to 1,024 updates, so a slow agent does not delay the others. When its queue is full, the updates are dropped and the agent gets a new `ScopeSnapshot`, which always replaces the whole configuration.
+  - Messages of a stream are numbered from 1, and the agent confirms each one after applying it. An agent is up to date when it confirmed the last number and nothing waits in its queue. If it confirms nothing for 30 seconds while something waits, the control plane logs it and counts it as late (`omnimesh.cp.scope.agents`, RFC-0005), but does not disconnect it. An agent that misses a number connects again to get a new `ScopeSnapshot`. Confirmed means that the agent loaded the configuration: connections that were already open may still follow the previous one.
+  - Agents older than this confirmation keep working, and are counted as `unknown`.
   - A node has one stream. A newer one replaces it, so an agent can reconnect before the loss of its old connection is noticed.
 
 ### Multi-Network Locality & Target Routing
@@ -581,6 +583,7 @@ Bidirectional long-lived streaming protocol:
   - `HealthReport`: Reports endpoint health status (`HEALTHY`, `UNHEALTHY`, `DRAINING`) and probe type (`TCP`, `HTTP`, `gRPC`).
   - `UpdateNodeServicesRequest`: Dynamic addition or removal of local services on the node.
   - `DrainNodeRequest`: Initiates graceful node shutdown and route retraction.
+  - `ConfigConfirmation`: The number of the last applied message, and why the configuration is not fully in effect, if it is not.
 - **`AgentStreamResponse`** (Control Plane ➔ Agent):
   - `ScopeSnapshot`: Complete snapshot of relevant services, routes, traffic policies, authz policies, and endpoint health states.
   - `ScopeUpdate`: Incremental delta update (`ADD`, `MODIFY`, `REMOVE`).

@@ -288,6 +288,7 @@ type AgentStreamRequest struct {
 	//	*AgentStreamRequest_HealthReport
 	//	*AgentStreamRequest_UpdateNodeServices
 	//	*AgentStreamRequest_DrainNode
+	//	*AgentStreamRequest_ConfigConfirmation
 	Payload       isAgentStreamRequest_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -366,6 +367,15 @@ func (x *AgentStreamRequest) GetDrainNode() *DrainNodeRequest {
 	return nil
 }
 
+func (x *AgentStreamRequest) GetConfigConfirmation() *ConfigConfirmation {
+	if x != nil {
+		if x, ok := x.Payload.(*AgentStreamRequest_ConfigConfirmation); ok {
+			return x.ConfigConfirmation
+		}
+	}
+	return nil
+}
+
 type isAgentStreamRequest_Payload interface {
 	isAgentStreamRequest_Payload()
 }
@@ -386,6 +396,10 @@ type AgentStreamRequest_DrainNode struct {
 	DrainNode *DrainNodeRequest `protobuf:"bytes,5,opt,name=drain_node,json=drainNode,proto3,oneof"`
 }
 
+type AgentStreamRequest_ConfigConfirmation struct {
+	ConfigConfirmation *ConfigConfirmation `protobuf:"bytes,6,opt,name=config_confirmation,json=configConfirmation,proto3,oneof"`
+}
+
 func (*AgentStreamRequest_RegisterNode) isAgentStreamRequest_Payload() {}
 
 func (*AgentStreamRequest_HealthReport) isAgentStreamRequest_Payload() {}
@@ -394,16 +408,22 @@ func (*AgentStreamRequest_UpdateNodeServices) isAgentStreamRequest_Payload() {}
 
 func (*AgentStreamRequest_DrainNode) isAgentStreamRequest_Payload() {}
 
+func (*AgentStreamRequest_ConfigConfirmation) isAgentStreamRequest_Payload() {}
+
 type RegisterNodeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	Platform      string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"` // "linux", "windows", "darwin"
-	Addr          string                 `protobuf:"bytes,3,opt,name=addr,proto3" json:"addr,omitempty"`         // "host:port" for HBONE tunneling
-	Labels        map[string]string      `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Services      []*NodeServiceInfo     `protobuf:"bytes,5,rep,name=services,proto3" json:"services,omitempty"` // ServiceIDs in "namespace/name" format
-	Target        string                 `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`     // NetworkTarget the agent belongs to
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	NodeId   string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Platform string                 `protobuf:"bytes,2,opt,name=platform,proto3" json:"platform,omitempty"` // "linux", "windows", "darwin"
+	Addr     string                 `protobuf:"bytes,3,opt,name=addr,proto3" json:"addr,omitempty"`         // "host:port" for HBONE tunneling
+	Labels   map[string]string      `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Services []*NodeServiceInfo     `protobuf:"bytes,5,rep,name=services,proto3" json:"services,omitempty"` // ServiceIDs in "namespace/name" format
+	Target   string                 `protobuf:"bytes,6,opt,name=target,proto3" json:"target,omitempty"`     // NetworkTarget the agent belongs to
+	// The agent sends a ConfigConfirmation for every message with a version. Agents
+	// that do not set this are older, and the control plane cannot tell whether they
+	// are up to date.
+	ConfirmsConfig bool `protobuf:"varint,7,opt,name=confirms_config,json=confirmsConfig,proto3" json:"confirms_config,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RegisterNodeRequest) Reset() {
@@ -478,6 +498,68 @@ func (x *RegisterNodeRequest) GetTarget() string {
 	return ""
 }
 
+func (x *RegisterNodeRequest) GetConfirmsConfig() bool {
+	if x != nil {
+		return x.ConfirmsConfig
+	}
+	return false
+}
+
+// ConfigConfirmation says that the agent has applied all messages up to a version.
+type ConfigConfirmation struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Version uint64                 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"` // AgentStreamResponse.version
+	// Why the agent's configuration is not fully in effect. Empty when it is. The
+	// agent repeats it until the problem is solved.
+	Error         string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigConfirmation) Reset() {
+	*x = ConfigConfirmation{}
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigConfirmation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigConfirmation) ProtoMessage() {}
+
+func (x *ConfigConfirmation) ProtoReflect() protoreflect.Message {
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigConfirmation.ProtoReflect.Descriptor instead.
+func (*ConfigConfirmation) Descriptor() ([]byte, []int) {
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ConfigConfirmation) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ConfigConfirmation) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 type HealthReport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
@@ -491,7 +573,7 @@ type HealthReport struct {
 
 func (x *HealthReport) Reset() {
 	*x = HealthReport{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[2]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +585,7 @@ func (x *HealthReport) String() string {
 func (*HealthReport) ProtoMessage() {}
 
 func (x *HealthReport) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[2]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +598,7 @@ func (x *HealthReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HealthReport.ProtoReflect.Descriptor instead.
 func (*HealthReport) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *HealthReport) GetNamespace() string {
@@ -564,7 +646,7 @@ type UpdateNodeServicesRequest struct {
 
 func (x *UpdateNodeServicesRequest) Reset() {
 	*x = UpdateNodeServicesRequest{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[3]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +658,7 @@ func (x *UpdateNodeServicesRequest) String() string {
 func (*UpdateNodeServicesRequest) ProtoMessage() {}
 
 func (x *UpdateNodeServicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[3]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +671,7 @@ func (x *UpdateNodeServicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNodeServicesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateNodeServicesRequest) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UpdateNodeServicesRequest) GetAddedServices() []*NodeServiceInfo {
@@ -614,7 +696,7 @@ type DrainNodeRequest struct {
 
 func (x *DrainNodeRequest) Reset() {
 	*x = DrainNodeRequest{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[4]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -626,7 +708,7 @@ func (x *DrainNodeRequest) String() string {
 func (*DrainNodeRequest) ProtoMessage() {}
 
 func (x *DrainNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[4]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -639,7 +721,7 @@ func (x *DrainNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DrainNodeRequest.ProtoReflect.Descriptor instead.
 func (*DrainNodeRequest) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{4}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{5}
 }
 
 type NodeServiceInfo struct {
@@ -660,7 +742,7 @@ type NodeServiceInfo struct {
 
 func (x *NodeServiceInfo) Reset() {
 	*x = NodeServiceInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[5]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -672,7 +754,7 @@ func (x *NodeServiceInfo) String() string {
 func (*NodeServiceInfo) ProtoMessage() {}
 
 func (x *NodeServiceInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[5]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -685,7 +767,7 @@ func (x *NodeServiceInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeServiceInfo.ProtoReflect.Descriptor instead.
 func (*NodeServiceInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{5}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *NodeServiceInfo) GetNamespace() string {
@@ -729,14 +811,19 @@ type AgentStreamResponse struct {
 	//
 	//	*AgentStreamResponse_ScopeSnapshot
 	//	*AgentStreamResponse_ScopeUpdate
-	Payload       isAgentStreamResponse_Payload `protobuf_oneof:"payload"`
+	Payload isAgentStreamResponse_Payload `protobuf_oneof:"payload"`
+	// version numbers the messages of one stream: 1 for the first one, then always one
+	// more. An agent that sees another number has missed a message, and must connect
+	// again to get a new snapshot. 0 comes from an older control plane, which expects
+	// no confirmation.
+	Version       uint64 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AgentStreamResponse) Reset() {
 	*x = AgentStreamResponse{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[6]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -748,7 +835,7 @@ func (x *AgentStreamResponse) String() string {
 func (*AgentStreamResponse) ProtoMessage() {}
 
 func (x *AgentStreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[6]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -761,7 +848,7 @@ func (x *AgentStreamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentStreamResponse.ProtoReflect.Descriptor instead.
 func (*AgentStreamResponse) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AgentStreamResponse) GetPayload() isAgentStreamResponse_Payload {
@@ -787,6 +874,13 @@ func (x *AgentStreamResponse) GetScopeUpdate() *ScopeUpdate {
 		}
 	}
 	return nil
+}
+
+func (x *AgentStreamResponse) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
 }
 
 type isAgentStreamResponse_Payload interface {
@@ -819,7 +913,7 @@ type ScopeSnapshot struct {
 
 func (x *ScopeSnapshot) Reset() {
 	*x = ScopeSnapshot{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[7]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -831,7 +925,7 @@ func (x *ScopeSnapshot) String() string {
 func (*ScopeSnapshot) ProtoMessage() {}
 
 func (x *ScopeSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[7]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -844,7 +938,7 @@ func (x *ScopeSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScopeSnapshot.ProtoReflect.Descriptor instead.
 func (*ScopeSnapshot) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ScopeSnapshot) GetServices() []*ServiceInfo {
@@ -904,7 +998,7 @@ type ScopeUpdate struct {
 
 func (x *ScopeUpdate) Reset() {
 	*x = ScopeUpdate{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[8]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1010,7 @@ func (x *ScopeUpdate) String() string {
 func (*ScopeUpdate) ProtoMessage() {}
 
 func (x *ScopeUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[8]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1023,7 @@ func (x *ScopeUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScopeUpdate.ProtoReflect.Descriptor instead.
 func (*ScopeUpdate) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ScopeUpdate) GetType() ScopeUpdateType {
@@ -994,7 +1088,7 @@ type NamespaceInfo struct {
 
 func (x *NamespaceInfo) Reset() {
 	*x = NamespaceInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[9]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1006,7 +1100,7 @@ func (x *NamespaceInfo) String() string {
 func (*NamespaceInfo) ProtoMessage() {}
 
 func (x *NamespaceInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[9]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1019,7 +1113,7 @@ func (x *NamespaceInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NamespaceInfo.ProtoReflect.Descriptor instead.
 func (*NamespaceInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *NamespaceInfo) GetName() string {
@@ -1066,7 +1160,7 @@ type SelectorSet struct {
 
 func (x *SelectorSet) Reset() {
 	*x = SelectorSet{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[10]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +1172,7 @@ func (x *SelectorSet) String() string {
 func (*SelectorSet) ProtoMessage() {}
 
 func (x *SelectorSet) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[10]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1091,7 +1185,7 @@ func (x *SelectorSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectorSet.ProtoReflect.Descriptor instead.
 func (*SelectorSet) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{10}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SelectorSet) GetSelectors() []string {
@@ -1119,7 +1213,7 @@ type ServiceInfo struct {
 
 func (x *ServiceInfo) Reset() {
 	*x = ServiceInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[11]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1131,7 +1225,7 @@ func (x *ServiceInfo) String() string {
 func (*ServiceInfo) ProtoMessage() {}
 
 func (x *ServiceInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[11]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1144,7 +1238,7 @@ func (x *ServiceInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceInfo.ProtoReflect.Descriptor instead.
 func (*ServiceInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{11}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ServiceInfo) GetNamespace() string {
@@ -1207,7 +1301,7 @@ type RouteInfo struct {
 
 func (x *RouteInfo) Reset() {
 	*x = RouteInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[12]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1219,7 +1313,7 @@ func (x *RouteInfo) String() string {
 func (*RouteInfo) ProtoMessage() {}
 
 func (x *RouteInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[12]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1232,7 +1326,7 @@ func (x *RouteInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteInfo.ProtoReflect.Descriptor instead.
 func (*RouteInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RouteInfo) GetNamespace() string {
@@ -1271,7 +1365,7 @@ type NodeEndpointInfo struct {
 
 func (x *NodeEndpointInfo) Reset() {
 	*x = NodeEndpointInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[13]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1283,7 +1377,7 @@ func (x *NodeEndpointInfo) String() string {
 func (*NodeEndpointInfo) ProtoMessage() {}
 
 func (x *NodeEndpointInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[13]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1296,7 +1390,7 @@ func (x *NodeEndpointInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeEndpointInfo.ProtoReflect.Descriptor instead.
 func (*NodeEndpointInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *NodeEndpointInfo) GetNodeId() string {
@@ -1366,7 +1460,7 @@ type TrafficPolicyInfo struct {
 
 func (x *TrafficPolicyInfo) Reset() {
 	*x = TrafficPolicyInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[14]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1378,7 +1472,7 @@ func (x *TrafficPolicyInfo) String() string {
 func (*TrafficPolicyInfo) ProtoMessage() {}
 
 func (x *TrafficPolicyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[14]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1391,7 +1485,7 @@ func (x *TrafficPolicyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrafficPolicyInfo.ProtoReflect.Descriptor instead.
 func (*TrafficPolicyInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *TrafficPolicyInfo) GetName() string {
@@ -1481,7 +1575,7 @@ type RetryPolicyInfo struct {
 
 func (x *RetryPolicyInfo) Reset() {
 	*x = RetryPolicyInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[15]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1493,7 +1587,7 @@ func (x *RetryPolicyInfo) String() string {
 func (*RetryPolicyInfo) ProtoMessage() {}
 
 func (x *RetryPolicyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[15]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1506,7 +1600,7 @@ func (x *RetryPolicyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryPolicyInfo.ProtoReflect.Descriptor instead.
 func (*RetryPolicyInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RetryPolicyInfo) GetMaxRetries() int32 {
@@ -1558,7 +1652,7 @@ type CircuitBreakerPolicyInfo struct {
 
 func (x *CircuitBreakerPolicyInfo) Reset() {
 	*x = CircuitBreakerPolicyInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[16]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1570,7 +1664,7 @@ func (x *CircuitBreakerPolicyInfo) String() string {
 func (*CircuitBreakerPolicyInfo) ProtoMessage() {}
 
 func (x *CircuitBreakerPolicyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[16]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1583,7 +1677,7 @@ func (x *CircuitBreakerPolicyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CircuitBreakerPolicyInfo.ProtoReflect.Descriptor instead.
 func (*CircuitBreakerPolicyInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CircuitBreakerPolicyInfo) GetFailureThreshold() int32 {
@@ -1619,7 +1713,7 @@ type RateLimitPolicyInfo struct {
 
 func (x *RateLimitPolicyInfo) Reset() {
 	*x = RateLimitPolicyInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[17]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +1725,7 @@ func (x *RateLimitPolicyInfo) String() string {
 func (*RateLimitPolicyInfo) ProtoMessage() {}
 
 func (x *RateLimitPolicyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[17]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,7 +1738,7 @@ func (x *RateLimitPolicyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateLimitPolicyInfo.ProtoReflect.Descriptor instead.
 func (*RateLimitPolicyInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RateLimitPolicyInfo) GetRequestsPerSecond() int32 {
@@ -1684,7 +1778,7 @@ type LoadBalancerPolicyInfo struct {
 
 func (x *LoadBalancerPolicyInfo) Reset() {
 	*x = LoadBalancerPolicyInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[18]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1696,7 +1790,7 @@ func (x *LoadBalancerPolicyInfo) String() string {
 func (*LoadBalancerPolicyInfo) ProtoMessage() {}
 
 func (x *LoadBalancerPolicyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[18]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1709,7 +1803,7 @@ func (x *LoadBalancerPolicyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadBalancerPolicyInfo.ProtoReflect.Descriptor instead.
 func (*LoadBalancerPolicyInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *LoadBalancerPolicyInfo) GetAlgorithm() LoadBalancerAlgorithm {
@@ -1736,7 +1830,7 @@ type OutlierDetectionPolicyInfo struct {
 
 func (x *OutlierDetectionPolicyInfo) Reset() {
 	*x = OutlierDetectionPolicyInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[19]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1748,7 +1842,7 @@ func (x *OutlierDetectionPolicyInfo) String() string {
 func (*OutlierDetectionPolicyInfo) ProtoMessage() {}
 
 func (x *OutlierDetectionPolicyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[19]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1761,7 +1855,7 @@ func (x *OutlierDetectionPolicyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutlierDetectionPolicyInfo.ProtoReflect.Descriptor instead.
 func (*OutlierDetectionPolicyInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *OutlierDetectionPolicyInfo) GetErrorRateThreshold() float64 {
@@ -1803,7 +1897,7 @@ type TrafficRouteDestinationInfo struct {
 
 func (x *TrafficRouteDestinationInfo) Reset() {
 	*x = TrafficRouteDestinationInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[20]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1815,7 +1909,7 @@ func (x *TrafficRouteDestinationInfo) String() string {
 func (*TrafficRouteDestinationInfo) ProtoMessage() {}
 
 func (x *TrafficRouteDestinationInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[20]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1828,7 +1922,7 @@ func (x *TrafficRouteDestinationInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrafficRouteDestinationInfo.ProtoReflect.Descriptor instead.
 func (*TrafficRouteDestinationInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{20}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *TrafficRouteDestinationInfo) GetTarget() string {
@@ -1855,7 +1949,7 @@ type TrafficRouteInfo struct {
 
 func (x *TrafficRouteInfo) Reset() {
 	*x = TrafficRouteInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[21]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1867,7 +1961,7 @@ func (x *TrafficRouteInfo) String() string {
 func (*TrafficRouteInfo) ProtoMessage() {}
 
 func (x *TrafficRouteInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[21]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1880,7 +1974,7 @@ func (x *TrafficRouteInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrafficRouteInfo.ProtoReflect.Descriptor instead.
 func (*TrafficRouteInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{21}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TrafficRouteInfo) GetDestination() *TrafficRouteDestinationInfo {
@@ -1921,7 +2015,7 @@ type AuthzPolicyInfo struct {
 
 func (x *AuthzPolicyInfo) Reset() {
 	*x = AuthzPolicyInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[22]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1933,7 +2027,7 @@ func (x *AuthzPolicyInfo) String() string {
 func (*AuthzPolicyInfo) ProtoMessage() {}
 
 func (x *AuthzPolicyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[22]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1946,7 +2040,7 @@ func (x *AuthzPolicyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthzPolicyInfo.ProtoReflect.Descriptor instead.
 func (*AuthzPolicyInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{22}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AuthzPolicyInfo) GetName() string {
@@ -2032,7 +2126,7 @@ type SelectorInfo struct {
 
 func (x *SelectorInfo) Reset() {
 	*x = SelectorInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[23]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2044,7 +2138,7 @@ func (x *SelectorInfo) String() string {
 func (*SelectorInfo) ProtoMessage() {}
 
 func (x *SelectorInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[23]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2057,7 +2151,7 @@ func (x *SelectorInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectorInfo.ProtoReflect.Descriptor instead.
 func (*SelectorInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{23}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SelectorInfo) GetNamespace() string {
@@ -2105,7 +2199,7 @@ type AuthzRuleInfo struct {
 
 func (x *AuthzRuleInfo) Reset() {
 	*x = AuthzRuleInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[24]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2117,7 +2211,7 @@ func (x *AuthzRuleInfo) String() string {
 func (*AuthzRuleInfo) ProtoMessage() {}
 
 func (x *AuthzRuleInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[24]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2130,7 +2224,7 @@ func (x *AuthzRuleInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthzRuleInfo.ProtoReflect.Descriptor instead.
 func (*AuthzRuleInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{24}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AuthzRuleInfo) GetHttp() *HttpAuthzRuleInfo {
@@ -2159,7 +2253,7 @@ type HttpAuthzRuleInfo struct {
 
 func (x *HttpAuthzRuleInfo) Reset() {
 	*x = HttpAuthzRuleInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[25]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2171,7 +2265,7 @@ func (x *HttpAuthzRuleInfo) String() string {
 func (*HttpAuthzRuleInfo) ProtoMessage() {}
 
 func (x *HttpAuthzRuleInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[25]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2184,7 +2278,7 @@ func (x *HttpAuthzRuleInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HttpAuthzRuleInfo.ProtoReflect.Descriptor instead.
 func (*HttpAuthzRuleInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{25}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *HttpAuthzRuleInfo) GetMethods() []string {
@@ -2225,7 +2319,7 @@ type GrpcAuthzRuleInfo struct {
 
 func (x *GrpcAuthzRuleInfo) Reset() {
 	*x = GrpcAuthzRuleInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[26]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2331,7 @@ func (x *GrpcAuthzRuleInfo) String() string {
 func (*GrpcAuthzRuleInfo) ProtoMessage() {}
 
 func (x *GrpcAuthzRuleInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[26]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,7 +2344,7 @@ func (x *GrpcAuthzRuleInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrpcAuthzRuleInfo.ProtoReflect.Descriptor instead.
 func (*GrpcAuthzRuleInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{26}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GrpcAuthzRuleInfo) GetServices() []string {
@@ -2287,7 +2381,7 @@ type EndpointHealthInfo struct {
 
 func (x *EndpointHealthInfo) Reset() {
 	*x = EndpointHealthInfo{}
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[27]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2299,7 +2393,7 @@ func (x *EndpointHealthInfo) String() string {
 func (*EndpointHealthInfo) ProtoMessage() {}
 
 func (x *EndpointHealthInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_omnimesh_v1_agent_proto_msgTypes[27]
+	mi := &file_omnimesh_v1_agent_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2312,7 +2406,7 @@ func (x *EndpointHealthInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndpointHealthInfo.ProtoReflect.Descriptor instead.
 func (*EndpointHealthInfo) Descriptor() ([]byte, []int) {
-	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{27}
+	return file_omnimesh_v1_agent_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *EndpointHealthInfo) GetNamespace() string {
@@ -2361,24 +2455,29 @@ var File_omnimesh_v1_agent_proto protoreflect.FileDescriptor
 
 const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x17omnimesh/v1/agent.proto\x12\vomnimesh.v1\"\xc6\x02\n" +
+	"\x17omnimesh/v1/agent.proto\x12\vomnimesh.v1\"\x9a\x03\n" +
 	"\x12AgentStreamRequest\x12G\n" +
 	"\rregister_node\x18\x01 \x01(\v2 .omnimesh.v1.RegisterNodeRequestH\x00R\fregisterNode\x12@\n" +
 	"\rhealth_report\x18\x02 \x01(\v2\x19.omnimesh.v1.HealthReportH\x00R\fhealthReport\x12Z\n" +
 	"\x14update_node_services\x18\x04 \x01(\v2&.omnimesh.v1.UpdateNodeServicesRequestH\x00R\x12updateNodeServices\x12>\n" +
 	"\n" +
-	"drain_node\x18\x05 \x01(\v2\x1d.omnimesh.v1.DrainNodeRequestH\x00R\tdrainNodeB\t\n" +
-	"\apayload\"\xb1\x02\n" +
+	"drain_node\x18\x05 \x01(\v2\x1d.omnimesh.v1.DrainNodeRequestH\x00R\tdrainNode\x12R\n" +
+	"\x13config_confirmation\x18\x06 \x01(\v2\x1f.omnimesh.v1.ConfigConfirmationH\x00R\x12configConfirmationB\t\n" +
+	"\apayload\"\xda\x02\n" +
 	"\x13RegisterNodeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
 	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x12\n" +
 	"\x04addr\x18\x03 \x01(\tR\x04addr\x12D\n" +
 	"\x06labels\x18\x04 \x03(\v2,.omnimesh.v1.RegisterNodeRequest.LabelsEntryR\x06labels\x128\n" +
 	"\bservices\x18\x05 \x03(\v2\x1c.omnimesh.v1.NodeServiceInfoR\bservices\x12\x16\n" +
-	"\x06target\x18\x06 \x01(\tR\x06target\x1a9\n" +
+	"\x06target\x18\x06 \x01(\tR\x06target\x12'\n" +
+	"\x0fconfirms_config\x18\a \x01(\bR\x0econfirmsConfig\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc8\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"D\n" +
+	"\x12ConfigConfirmation\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\x04R\aversion\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"\xc8\x01\n" +
 	"\fHealthReport\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12!\n" +
 	"\fservice_name\x18\x02 \x01(\tR\vserviceName\x12\x1d\n" +
@@ -2399,10 +2498,11 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\x0eidentity_token\x18\x05 \x01(\tR\ridentityToken\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa4\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xbe\x01\n" +
 	"\x13AgentStreamResponse\x12C\n" +
 	"\x0escope_snapshot\x18\x01 \x01(\v2\x1a.omnimesh.v1.ScopeSnapshotH\x00R\rscopeSnapshot\x12=\n" +
-	"\fscope_update\x18\x02 \x01(\v2\x18.omnimesh.v1.ScopeUpdateH\x00R\vscopeUpdateB\t\n" +
+	"\fscope_update\x18\x02 \x01(\v2\x18.omnimesh.v1.ScopeUpdateH\x00R\vscopeUpdate\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\x04R\aversionB\t\n" +
 	"\apayload\"\x8b\x03\n" +
 	"\rScopeSnapshot\x124\n" +
 	"\bservices\x18\x01 \x03(\v2\x18.omnimesh.v1.ServiceInfoR\bservices\x12.\n" +
@@ -2589,7 +2689,7 @@ func file_omnimesh_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_omnimesh_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_omnimesh_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_omnimesh_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_omnimesh_v1_agent_proto_goTypes = []any{
 	(EndpointHealthStatus)(0),           // 0: omnimesh.v1.EndpointHealthStatus
 	(ScopeUpdateType)(0),                // 1: omnimesh.v1.ScopeUpdateType
@@ -2598,96 +2698,98 @@ var file_omnimesh_v1_agent_proto_goTypes = []any{
 	(LoadBalancerAlgorithm)(0),          // 4: omnimesh.v1.LoadBalancerAlgorithm
 	(*AgentStreamRequest)(nil),          // 5: omnimesh.v1.AgentStreamRequest
 	(*RegisterNodeRequest)(nil),         // 6: omnimesh.v1.RegisterNodeRequest
-	(*HealthReport)(nil),                // 7: omnimesh.v1.HealthReport
-	(*UpdateNodeServicesRequest)(nil),   // 8: omnimesh.v1.UpdateNodeServicesRequest
-	(*DrainNodeRequest)(nil),            // 9: omnimesh.v1.DrainNodeRequest
-	(*NodeServiceInfo)(nil),             // 10: omnimesh.v1.NodeServiceInfo
-	(*AgentStreamResponse)(nil),         // 11: omnimesh.v1.AgentStreamResponse
-	(*ScopeSnapshot)(nil),               // 12: omnimesh.v1.ScopeSnapshot
-	(*ScopeUpdate)(nil),                 // 13: omnimesh.v1.ScopeUpdate
-	(*NamespaceInfo)(nil),               // 14: omnimesh.v1.NamespaceInfo
-	(*SelectorSet)(nil),                 // 15: omnimesh.v1.SelectorSet
-	(*ServiceInfo)(nil),                 // 16: omnimesh.v1.ServiceInfo
-	(*RouteInfo)(nil),                   // 17: omnimesh.v1.RouteInfo
-	(*NodeEndpointInfo)(nil),            // 18: omnimesh.v1.NodeEndpointInfo
-	(*TrafficPolicyInfo)(nil),           // 19: omnimesh.v1.TrafficPolicyInfo
-	(*RetryPolicyInfo)(nil),             // 20: omnimesh.v1.RetryPolicyInfo
-	(*CircuitBreakerPolicyInfo)(nil),    // 21: omnimesh.v1.CircuitBreakerPolicyInfo
-	(*RateLimitPolicyInfo)(nil),         // 22: omnimesh.v1.RateLimitPolicyInfo
-	(*LoadBalancerPolicyInfo)(nil),      // 23: omnimesh.v1.LoadBalancerPolicyInfo
-	(*OutlierDetectionPolicyInfo)(nil),  // 24: omnimesh.v1.OutlierDetectionPolicyInfo
-	(*TrafficRouteDestinationInfo)(nil), // 25: omnimesh.v1.TrafficRouteDestinationInfo
-	(*TrafficRouteInfo)(nil),            // 26: omnimesh.v1.TrafficRouteInfo
-	(*AuthzPolicyInfo)(nil),             // 27: omnimesh.v1.AuthzPolicyInfo
-	(*SelectorInfo)(nil),                // 28: omnimesh.v1.SelectorInfo
-	(*AuthzRuleInfo)(nil),               // 29: omnimesh.v1.AuthzRuleInfo
-	(*HttpAuthzRuleInfo)(nil),           // 30: omnimesh.v1.HttpAuthzRuleInfo
-	(*GrpcAuthzRuleInfo)(nil),           // 31: omnimesh.v1.GrpcAuthzRuleInfo
-	(*EndpointHealthInfo)(nil),          // 32: omnimesh.v1.EndpointHealthInfo
-	nil,                                 // 33: omnimesh.v1.RegisterNodeRequest.LabelsEntry
-	nil,                                 // 34: omnimesh.v1.NodeServiceInfo.LabelsEntry
-	nil,                                 // 35: omnimesh.v1.NamespaceInfo.LabelsEntry
-	nil,                                 // 36: omnimesh.v1.NodeEndpointInfo.LabelsEntry
-	nil,                                 // 37: omnimesh.v1.TrafficRouteDestinationInfo.LabelsEntry
-	nil,                                 // 38: omnimesh.v1.SelectorInfo.LabelsEntry
-	nil,                                 // 39: omnimesh.v1.HttpAuthzRuleInfo.HeadersEntry
+	(*ConfigConfirmation)(nil),          // 7: omnimesh.v1.ConfigConfirmation
+	(*HealthReport)(nil),                // 8: omnimesh.v1.HealthReport
+	(*UpdateNodeServicesRequest)(nil),   // 9: omnimesh.v1.UpdateNodeServicesRequest
+	(*DrainNodeRequest)(nil),            // 10: omnimesh.v1.DrainNodeRequest
+	(*NodeServiceInfo)(nil),             // 11: omnimesh.v1.NodeServiceInfo
+	(*AgentStreamResponse)(nil),         // 12: omnimesh.v1.AgentStreamResponse
+	(*ScopeSnapshot)(nil),               // 13: omnimesh.v1.ScopeSnapshot
+	(*ScopeUpdate)(nil),                 // 14: omnimesh.v1.ScopeUpdate
+	(*NamespaceInfo)(nil),               // 15: omnimesh.v1.NamespaceInfo
+	(*SelectorSet)(nil),                 // 16: omnimesh.v1.SelectorSet
+	(*ServiceInfo)(nil),                 // 17: omnimesh.v1.ServiceInfo
+	(*RouteInfo)(nil),                   // 18: omnimesh.v1.RouteInfo
+	(*NodeEndpointInfo)(nil),            // 19: omnimesh.v1.NodeEndpointInfo
+	(*TrafficPolicyInfo)(nil),           // 20: omnimesh.v1.TrafficPolicyInfo
+	(*RetryPolicyInfo)(nil),             // 21: omnimesh.v1.RetryPolicyInfo
+	(*CircuitBreakerPolicyInfo)(nil),    // 22: omnimesh.v1.CircuitBreakerPolicyInfo
+	(*RateLimitPolicyInfo)(nil),         // 23: omnimesh.v1.RateLimitPolicyInfo
+	(*LoadBalancerPolicyInfo)(nil),      // 24: omnimesh.v1.LoadBalancerPolicyInfo
+	(*OutlierDetectionPolicyInfo)(nil),  // 25: omnimesh.v1.OutlierDetectionPolicyInfo
+	(*TrafficRouteDestinationInfo)(nil), // 26: omnimesh.v1.TrafficRouteDestinationInfo
+	(*TrafficRouteInfo)(nil),            // 27: omnimesh.v1.TrafficRouteInfo
+	(*AuthzPolicyInfo)(nil),             // 28: omnimesh.v1.AuthzPolicyInfo
+	(*SelectorInfo)(nil),                // 29: omnimesh.v1.SelectorInfo
+	(*AuthzRuleInfo)(nil),               // 30: omnimesh.v1.AuthzRuleInfo
+	(*HttpAuthzRuleInfo)(nil),           // 31: omnimesh.v1.HttpAuthzRuleInfo
+	(*GrpcAuthzRuleInfo)(nil),           // 32: omnimesh.v1.GrpcAuthzRuleInfo
+	(*EndpointHealthInfo)(nil),          // 33: omnimesh.v1.EndpointHealthInfo
+	nil,                                 // 34: omnimesh.v1.RegisterNodeRequest.LabelsEntry
+	nil,                                 // 35: omnimesh.v1.NodeServiceInfo.LabelsEntry
+	nil,                                 // 36: omnimesh.v1.NamespaceInfo.LabelsEntry
+	nil,                                 // 37: omnimesh.v1.NodeEndpointInfo.LabelsEntry
+	nil,                                 // 38: omnimesh.v1.TrafficRouteDestinationInfo.LabelsEntry
+	nil,                                 // 39: omnimesh.v1.SelectorInfo.LabelsEntry
+	nil,                                 // 40: omnimesh.v1.HttpAuthzRuleInfo.HeadersEntry
 }
 var file_omnimesh_v1_agent_proto_depIdxs = []int32{
 	6,  // 0: omnimesh.v1.AgentStreamRequest.register_node:type_name -> omnimesh.v1.RegisterNodeRequest
-	7,  // 1: omnimesh.v1.AgentStreamRequest.health_report:type_name -> omnimesh.v1.HealthReport
-	8,  // 2: omnimesh.v1.AgentStreamRequest.update_node_services:type_name -> omnimesh.v1.UpdateNodeServicesRequest
-	9,  // 3: omnimesh.v1.AgentStreamRequest.drain_node:type_name -> omnimesh.v1.DrainNodeRequest
-	33, // 4: omnimesh.v1.RegisterNodeRequest.labels:type_name -> omnimesh.v1.RegisterNodeRequest.LabelsEntry
-	10, // 5: omnimesh.v1.RegisterNodeRequest.services:type_name -> omnimesh.v1.NodeServiceInfo
-	0,  // 6: omnimesh.v1.HealthReport.status:type_name -> omnimesh.v1.EndpointHealthStatus
-	10, // 7: omnimesh.v1.UpdateNodeServicesRequest.added_services:type_name -> omnimesh.v1.NodeServiceInfo
-	10, // 8: omnimesh.v1.UpdateNodeServicesRequest.removed_services:type_name -> omnimesh.v1.NodeServiceInfo
-	34, // 9: omnimesh.v1.NodeServiceInfo.labels:type_name -> omnimesh.v1.NodeServiceInfo.LabelsEntry
-	12, // 10: omnimesh.v1.AgentStreamResponse.scope_snapshot:type_name -> omnimesh.v1.ScopeSnapshot
-	13, // 11: omnimesh.v1.AgentStreamResponse.scope_update:type_name -> omnimesh.v1.ScopeUpdate
-	16, // 12: omnimesh.v1.ScopeSnapshot.services:type_name -> omnimesh.v1.ServiceInfo
-	17, // 13: omnimesh.v1.ScopeSnapshot.routes:type_name -> omnimesh.v1.RouteInfo
-	19, // 14: omnimesh.v1.ScopeSnapshot.traffic_policies:type_name -> omnimesh.v1.TrafficPolicyInfo
-	27, // 15: omnimesh.v1.ScopeSnapshot.authz_policies:type_name -> omnimesh.v1.AuthzPolicyInfo
-	32, // 16: omnimesh.v1.ScopeSnapshot.endpoint_health:type_name -> omnimesh.v1.EndpointHealthInfo
-	14, // 17: omnimesh.v1.ScopeSnapshot.namespaces:type_name -> omnimesh.v1.NamespaceInfo
-	1,  // 18: omnimesh.v1.ScopeUpdate.type:type_name -> omnimesh.v1.ScopeUpdateType
-	16, // 19: omnimesh.v1.ScopeUpdate.services:type_name -> omnimesh.v1.ServiceInfo
-	17, // 20: omnimesh.v1.ScopeUpdate.routes:type_name -> omnimesh.v1.RouteInfo
-	19, // 21: omnimesh.v1.ScopeUpdate.traffic_policies:type_name -> omnimesh.v1.TrafficPolicyInfo
-	32, // 22: omnimesh.v1.ScopeUpdate.endpoint_health:type_name -> omnimesh.v1.EndpointHealthInfo
-	27, // 23: omnimesh.v1.ScopeUpdate.authz_policies:type_name -> omnimesh.v1.AuthzPolicyInfo
-	14, // 24: omnimesh.v1.ScopeUpdate.namespaces:type_name -> omnimesh.v1.NamespaceInfo
-	35, // 25: omnimesh.v1.NamespaceInfo.labels:type_name -> omnimesh.v1.NamespaceInfo.LabelsEntry
-	15, // 26: omnimesh.v1.ServiceInfo.selector_sets:type_name -> omnimesh.v1.SelectorSet
-	18, // 27: omnimesh.v1.RouteInfo.target_nodes:type_name -> omnimesh.v1.NodeEndpointInfo
-	36, // 28: omnimesh.v1.NodeEndpointInfo.labels:type_name -> omnimesh.v1.NodeEndpointInfo.LabelsEntry
-	20, // 29: omnimesh.v1.TrafficPolicyInfo.retry:type_name -> omnimesh.v1.RetryPolicyInfo
-	21, // 30: omnimesh.v1.TrafficPolicyInfo.circuit_breaker:type_name -> omnimesh.v1.CircuitBreakerPolicyInfo
-	22, // 31: omnimesh.v1.TrafficPolicyInfo.rate_limiter:type_name -> omnimesh.v1.RateLimitPolicyInfo
-	23, // 32: omnimesh.v1.TrafficPolicyInfo.load_balancer:type_name -> omnimesh.v1.LoadBalancerPolicyInfo
-	24, // 33: omnimesh.v1.TrafficPolicyInfo.outlier_detection:type_name -> omnimesh.v1.OutlierDetectionPolicyInfo
-	26, // 34: omnimesh.v1.TrafficPolicyInfo.routes:type_name -> omnimesh.v1.TrafficRouteInfo
-	2,  // 35: omnimesh.v1.RetryPolicyInfo.retry_conditions:type_name -> omnimesh.v1.RetryCondition
-	3,  // 36: omnimesh.v1.RateLimitPolicyInfo.limit_exceeded_action:type_name -> omnimesh.v1.RateLimitAction
-	4,  // 37: omnimesh.v1.LoadBalancerPolicyInfo.algorithm:type_name -> omnimesh.v1.LoadBalancerAlgorithm
-	37, // 38: omnimesh.v1.TrafficRouteDestinationInfo.labels:type_name -> omnimesh.v1.TrafficRouteDestinationInfo.LabelsEntry
-	25, // 39: omnimesh.v1.TrafficRouteInfo.destination:type_name -> omnimesh.v1.TrafficRouteDestinationInfo
-	28, // 40: omnimesh.v1.AuthzPolicyInfo.source:type_name -> omnimesh.v1.SelectorInfo
-	28, // 41: omnimesh.v1.AuthzPolicyInfo.destination:type_name -> omnimesh.v1.SelectorInfo
-	29, // 42: omnimesh.v1.AuthzPolicyInfo.rules:type_name -> omnimesh.v1.AuthzRuleInfo
-	38, // 43: omnimesh.v1.SelectorInfo.labels:type_name -> omnimesh.v1.SelectorInfo.LabelsEntry
-	30, // 44: omnimesh.v1.AuthzRuleInfo.http:type_name -> omnimesh.v1.HttpAuthzRuleInfo
-	31, // 45: omnimesh.v1.AuthzRuleInfo.grpc:type_name -> omnimesh.v1.GrpcAuthzRuleInfo
-	39, // 46: omnimesh.v1.HttpAuthzRuleInfo.headers:type_name -> omnimesh.v1.HttpAuthzRuleInfo.HeadersEntry
-	0,  // 47: omnimesh.v1.EndpointHealthInfo.status:type_name -> omnimesh.v1.EndpointHealthStatus
-	5,  // 48: omnimesh.v1.AgentService.AgentStream:input_type -> omnimesh.v1.AgentStreamRequest
-	11, // 49: omnimesh.v1.AgentService.AgentStream:output_type -> omnimesh.v1.AgentStreamResponse
-	49, // [49:50] is the sub-list for method output_type
-	48, // [48:49] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	8,  // 1: omnimesh.v1.AgentStreamRequest.health_report:type_name -> omnimesh.v1.HealthReport
+	9,  // 2: omnimesh.v1.AgentStreamRequest.update_node_services:type_name -> omnimesh.v1.UpdateNodeServicesRequest
+	10, // 3: omnimesh.v1.AgentStreamRequest.drain_node:type_name -> omnimesh.v1.DrainNodeRequest
+	7,  // 4: omnimesh.v1.AgentStreamRequest.config_confirmation:type_name -> omnimesh.v1.ConfigConfirmation
+	34, // 5: omnimesh.v1.RegisterNodeRequest.labels:type_name -> omnimesh.v1.RegisterNodeRequest.LabelsEntry
+	11, // 6: omnimesh.v1.RegisterNodeRequest.services:type_name -> omnimesh.v1.NodeServiceInfo
+	0,  // 7: omnimesh.v1.HealthReport.status:type_name -> omnimesh.v1.EndpointHealthStatus
+	11, // 8: omnimesh.v1.UpdateNodeServicesRequest.added_services:type_name -> omnimesh.v1.NodeServiceInfo
+	11, // 9: omnimesh.v1.UpdateNodeServicesRequest.removed_services:type_name -> omnimesh.v1.NodeServiceInfo
+	35, // 10: omnimesh.v1.NodeServiceInfo.labels:type_name -> omnimesh.v1.NodeServiceInfo.LabelsEntry
+	13, // 11: omnimesh.v1.AgentStreamResponse.scope_snapshot:type_name -> omnimesh.v1.ScopeSnapshot
+	14, // 12: omnimesh.v1.AgentStreamResponse.scope_update:type_name -> omnimesh.v1.ScopeUpdate
+	17, // 13: omnimesh.v1.ScopeSnapshot.services:type_name -> omnimesh.v1.ServiceInfo
+	18, // 14: omnimesh.v1.ScopeSnapshot.routes:type_name -> omnimesh.v1.RouteInfo
+	20, // 15: omnimesh.v1.ScopeSnapshot.traffic_policies:type_name -> omnimesh.v1.TrafficPolicyInfo
+	28, // 16: omnimesh.v1.ScopeSnapshot.authz_policies:type_name -> omnimesh.v1.AuthzPolicyInfo
+	33, // 17: omnimesh.v1.ScopeSnapshot.endpoint_health:type_name -> omnimesh.v1.EndpointHealthInfo
+	15, // 18: omnimesh.v1.ScopeSnapshot.namespaces:type_name -> omnimesh.v1.NamespaceInfo
+	1,  // 19: omnimesh.v1.ScopeUpdate.type:type_name -> omnimesh.v1.ScopeUpdateType
+	17, // 20: omnimesh.v1.ScopeUpdate.services:type_name -> omnimesh.v1.ServiceInfo
+	18, // 21: omnimesh.v1.ScopeUpdate.routes:type_name -> omnimesh.v1.RouteInfo
+	20, // 22: omnimesh.v1.ScopeUpdate.traffic_policies:type_name -> omnimesh.v1.TrafficPolicyInfo
+	33, // 23: omnimesh.v1.ScopeUpdate.endpoint_health:type_name -> omnimesh.v1.EndpointHealthInfo
+	28, // 24: omnimesh.v1.ScopeUpdate.authz_policies:type_name -> omnimesh.v1.AuthzPolicyInfo
+	15, // 25: omnimesh.v1.ScopeUpdate.namespaces:type_name -> omnimesh.v1.NamespaceInfo
+	36, // 26: omnimesh.v1.NamespaceInfo.labels:type_name -> omnimesh.v1.NamespaceInfo.LabelsEntry
+	16, // 27: omnimesh.v1.ServiceInfo.selector_sets:type_name -> omnimesh.v1.SelectorSet
+	19, // 28: omnimesh.v1.RouteInfo.target_nodes:type_name -> omnimesh.v1.NodeEndpointInfo
+	37, // 29: omnimesh.v1.NodeEndpointInfo.labels:type_name -> omnimesh.v1.NodeEndpointInfo.LabelsEntry
+	21, // 30: omnimesh.v1.TrafficPolicyInfo.retry:type_name -> omnimesh.v1.RetryPolicyInfo
+	22, // 31: omnimesh.v1.TrafficPolicyInfo.circuit_breaker:type_name -> omnimesh.v1.CircuitBreakerPolicyInfo
+	23, // 32: omnimesh.v1.TrafficPolicyInfo.rate_limiter:type_name -> omnimesh.v1.RateLimitPolicyInfo
+	24, // 33: omnimesh.v1.TrafficPolicyInfo.load_balancer:type_name -> omnimesh.v1.LoadBalancerPolicyInfo
+	25, // 34: omnimesh.v1.TrafficPolicyInfo.outlier_detection:type_name -> omnimesh.v1.OutlierDetectionPolicyInfo
+	27, // 35: omnimesh.v1.TrafficPolicyInfo.routes:type_name -> omnimesh.v1.TrafficRouteInfo
+	2,  // 36: omnimesh.v1.RetryPolicyInfo.retry_conditions:type_name -> omnimesh.v1.RetryCondition
+	3,  // 37: omnimesh.v1.RateLimitPolicyInfo.limit_exceeded_action:type_name -> omnimesh.v1.RateLimitAction
+	4,  // 38: omnimesh.v1.LoadBalancerPolicyInfo.algorithm:type_name -> omnimesh.v1.LoadBalancerAlgorithm
+	38, // 39: omnimesh.v1.TrafficRouteDestinationInfo.labels:type_name -> omnimesh.v1.TrafficRouteDestinationInfo.LabelsEntry
+	26, // 40: omnimesh.v1.TrafficRouteInfo.destination:type_name -> omnimesh.v1.TrafficRouteDestinationInfo
+	29, // 41: omnimesh.v1.AuthzPolicyInfo.source:type_name -> omnimesh.v1.SelectorInfo
+	29, // 42: omnimesh.v1.AuthzPolicyInfo.destination:type_name -> omnimesh.v1.SelectorInfo
+	30, // 43: omnimesh.v1.AuthzPolicyInfo.rules:type_name -> omnimesh.v1.AuthzRuleInfo
+	39, // 44: omnimesh.v1.SelectorInfo.labels:type_name -> omnimesh.v1.SelectorInfo.LabelsEntry
+	31, // 45: omnimesh.v1.AuthzRuleInfo.http:type_name -> omnimesh.v1.HttpAuthzRuleInfo
+	32, // 46: omnimesh.v1.AuthzRuleInfo.grpc:type_name -> omnimesh.v1.GrpcAuthzRuleInfo
+	40, // 47: omnimesh.v1.HttpAuthzRuleInfo.headers:type_name -> omnimesh.v1.HttpAuthzRuleInfo.HeadersEntry
+	0,  // 48: omnimesh.v1.EndpointHealthInfo.status:type_name -> omnimesh.v1.EndpointHealthStatus
+	5,  // 49: omnimesh.v1.AgentService.AgentStream:input_type -> omnimesh.v1.AgentStreamRequest
+	12, // 50: omnimesh.v1.AgentService.AgentStream:output_type -> omnimesh.v1.AgentStreamResponse
+	50, // [50:51] is the sub-list for method output_type
+	49, // [49:50] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_omnimesh_v1_agent_proto_init() }
@@ -2700,8 +2802,9 @@ func file_omnimesh_v1_agent_proto_init() {
 		(*AgentStreamRequest_HealthReport)(nil),
 		(*AgentStreamRequest_UpdateNodeServices)(nil),
 		(*AgentStreamRequest_DrainNode)(nil),
+		(*AgentStreamRequest_ConfigConfirmation)(nil),
 	}
-	file_omnimesh_v1_agent_proto_msgTypes[6].OneofWrappers = []any{
+	file_omnimesh_v1_agent_proto_msgTypes[7].OneofWrappers = []any{
 		(*AgentStreamResponse_ScopeSnapshot)(nil),
 		(*AgentStreamResponse_ScopeUpdate)(nil),
 	}
@@ -2711,7 +2814,7 @@ func file_omnimesh_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_omnimesh_v1_agent_proto_rawDesc), len(file_omnimesh_v1_agent_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   35,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

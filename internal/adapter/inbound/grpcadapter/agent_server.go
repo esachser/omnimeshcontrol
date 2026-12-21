@@ -4,8 +4,6 @@ package grpcadapter
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"sync"
@@ -38,9 +36,8 @@ type AgentServer struct {
 	// serviceProofs checks the services agents announce. It is used with nodeIdentity.
 	serviceProofs outbound.ServiceProofVerifier
 
-	mu                  sync.RWMutex
-	activeStreams       map[string]omnimeshv1.AgentService_AgentStreamServer
-	activeNodePlatforms map[string]string
+	mu    sync.RWMutex
+	nodes map[string]*nodeSlot // by node ID
 }
 
 // NewAgentServer creates a new AgentServer.
@@ -55,15 +52,14 @@ func NewAgentServer(
 		logger = slog.Default()
 	}
 	return &AgentServer{
-		nodeRegistrar:       nodeRegistrar,
-		healthReporter:      healthReporter,
-		scopeManager:        scopeManager,
-		routeManager:        routeManager,
-		logger:              logger,
-		metrics:             telemetry.NoopMetricsRecorder{},
-		tracer:              telemetry.NoopTraceExporter{},
-		activeStreams:       make(map[string]omnimeshv1.AgentService_AgentStreamServer),
-		activeNodePlatforms: make(map[string]string),
+		nodeRegistrar:  nodeRegistrar,
+		healthReporter: healthReporter,
+		scopeManager:   scopeManager,
+		routeManager:   routeManager,
+		logger:         logger,
+		metrics:        telemetry.NoopMetricsRecorder{},
+		tracer:         telemetry.NoopTraceExporter{},
+		nodes:          make(map[string]*nodeSlot),
 	}
 }
 
@@ -105,6 +101,9 @@ func (s *AgentServer) SetTelemetry(metrics outbound.MetricsRecorder, tracer outb
 // AgentStream handles the persistent bidirectional gRPC stream.
 // The first message MUST be a RegisterNodeRequest.
 // Stream liveness == agent liveness (no heartbeat RPC).
+//
+// A node has one stream. A newer one replaces it, for example when the agent
+// reconnects before the loss of the old connection is noticed.
 func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServer) error {
 	ctx := stream.Context()
 
@@ -139,6 +138,14 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 	platform := platformFromString(reg.Platform)
 	platformStr := platform.String()
 
+	conn := newAgentConn(stream, nodeID, reg.Addr, platformStr)
+	defer conn.cancel(nil)
+	ctx = conn.ctx
+	if err := s.claimNode(conn); err != nil {
+		return err
+	}
+	defer s.releaseNode(conn)
+
 	regCtx, regSpan := s.tracer.StartSpan(ctx, "AgentService.Register", map[string]string{
 		"omnimesh.node":     nodeID,
 		"omnimesh.platform": platformStr,
@@ -159,6 +166,11 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 		regSpan.End()
 		return status.Errorf(codes.Internal, "register node: %v", err)
 	}
+	// From here on the node is kept alive, so every end of the stream must stop that.
+	defer func() {
+		_ = s.nodeRegistrar.OnStreamDisconnect(context.WithoutCancel(ctx), nodeID)
+		s.logger.Info("agent stream closed", "nodeID", nodeID)
+	}()
 
 	// Persist TargetRoutes for the node's initial services, and drop the routes of an
 	// earlier stream that the node cannot prove now.
@@ -173,79 +185,46 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 	}
 	regSpan.End()
 
-	s.mu.Lock()
-	s.activeStreams[nodeID] = stream
-	s.activeNodePlatforms[nodeID] = platformStr
-	connectedCount := s.countPlatformLocked(platformStr)
-	s.mu.Unlock()
-	s.metrics.SetGauge(ctx, model.MetricCPNodesConnected, float64(connectedCount), map[string]string{
-		"platform": platformStr,
-	})
+	// Changes stored before this point are in the full configuration, which the
+	// sender reads next. Later ones are queued after it.
+	s.setConnected(conn, true)
+	defer s.setConnected(conn, false)
 
-	// On stream close (normal or error), handle disconnect.
-	defer func() {
-		s.mu.Lock()
-		delete(s.activeStreams, nodeID)
-		delete(s.activeNodePlatforms, nodeID)
-		remaining := s.countPlatformLocked(platformStr)
-		s.mu.Unlock()
-		s.metrics.SetGauge(context.Background(), model.MetricCPNodesConnected, float64(remaining), map[string]string{
-			"platform": platformStr,
-		})
-
-		s.nodeRegistrar.OnStreamDisconnect(ctx, nodeID)
-		s.logger.Info("agent stream closed", "nodeID", nodeID)
-	}()
-
-	// Send initial scope snapshot.
-	snapCtx, snapSpan := s.tracer.StartSpan(ctx, "AgentService.SendScopeSnapshot", map[string]string{
-		"omnimesh.node": nodeID,
-	})
-	scope, err := s.scopeManager.GetAgentScope(snapCtx, nodeID)
-	if err != nil {
-		snapSpan.SetError(err)
-		snapSpan.End()
-		s.logger.Warn("failed to get agent scope", "nodeID", nodeID, "error", err)
-	} else {
-		snapshot := scopeToProto(scope)
-		s.setServiceSPIFFEIDs(snapshot.Services)
-		if err := stream.Send(&omnimeshv1.AgentStreamResponse{
-			Payload: &omnimeshv1.AgentStreamResponse_ScopeSnapshot{ScopeSnapshot: snapshot},
-		}); err != nil {
-			snapSpan.SetError(err)
-			snapSpan.End()
-			return status.Errorf(codes.Internal, "send scope snapshot: %v", err)
-		}
-		snapSpan.End()
-		s.metrics.IncrCounter(snapCtx, model.MetricCPScopeSnapshotsTotal, map[string]string{
-			"node_id": nodeID,
-		})
-	}
+	// The sender ends with conn.ctx. When it is blocked in Send, it ends after this
+	// handler returns, because gRPC then closes the stream.
+	senderDone := make(chan error, 1)
+	go func() { senderDone <- s.runSender(conn) }()
 
 	// Process incoming messages.
-messagereceiver:
+	messages := receive(conn)
 	for {
-		msg, err := stream.Recv()
-		if err == io.EOF {
+		var in received
+		select {
+		case in = <-messages:
+		case err := <-senderDone:
+			return err
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		}
+		if in.err == io.EOF {
 			return nil
 		}
-		if err != nil {
-			return err
+		if in.err != nil {
+			return in.err
 		}
 
-		switch payload := msg.Payload.(type) {
+		switch payload := in.msg.Payload.(type) {
 		case *omnimeshv1.AgentStreamRequest_HealthReport:
 			s.handleHealthReport(ctx, payload.HealthReport, nodeID)
 		case *omnimeshv1.AgentStreamRequest_UpdateNodeServices:
 			s.handleUpdateNodeServices(ctx, payload.UpdateNodeServices, nodeID)
 		case *omnimeshv1.AgentStreamRequest_DrainNode:
 			s.handleDrainNode(ctx, payload.DrainNode, nodeID)
-			break messagereceiver
+			return nil
 		default:
 			s.logger.Warn("unknown agent message type", "nodeID", nodeID)
 		}
 	}
-	return nil
 }
 
 func (s *AgentServer) handleHealthReport(ctx context.Context, report *omnimeshv1.HealthReport, nodeID string) {
@@ -413,42 +392,6 @@ func scopeToProto(scope *model.AgentScope) *omnimeshv1.ScopeSnapshot {
 	}
 
 	return snapshot
-}
-
-// PushUpdate pushes a differential scope update to a specific agent node.
-func (s *AgentServer) PushUpdate(ctx context.Context, nodeID string, update model.ScopeUpdate) error {
-	updateType := scopeUpdateTypeString(update.Type)
-	ctx, span := s.tracer.StartSpan(ctx, "AgentService.PushUpdate", map[string]string{
-		"omnimesh.node":        nodeID,
-		"omnimesh.update.type": updateType,
-	})
-	defer span.End()
-
-	s.mu.RLock()
-	stream, ok := s.activeStreams[nodeID]
-	s.mu.RUnlock()
-
-	if !ok {
-		err := fmt.Errorf("active stream not found for node %q", nodeID)
-		span.SetError(err)
-		return err
-	}
-
-	protoUpdate := scopeUpdateToProto(update)
-	s.setServiceSPIFFEIDs(protoUpdate.Services)
-
-	if err := stream.Send(&omnimeshv1.AgentStreamResponse{
-		Payload: &omnimeshv1.AgentStreamResponse_ScopeUpdate{ScopeUpdate: protoUpdate},
-	}); err != nil {
-		span.SetError(err)
-		return fmt.Errorf("send scope update: %w", err)
-	}
-
-	s.metrics.IncrCounter(ctx, model.MetricCPScopeUpdatesTotal, map[string]string{
-		"node_id":     nodeID,
-		"update_type": updateType,
-	})
-	return nil
 }
 
 func scopeUpdateTypeToProto(t model.ScopeUpdateType) omnimeshv1.ScopeUpdateType {
@@ -786,70 +729,6 @@ func namespaceToAgentProto(ns model.Namespace) *omnimeshv1.NamespaceInfo {
 		info.Subnets = []string{info.Cidr}
 	}
 	return info
-}
-
-// BroadcastUpdate pushes a differential scope update to all active agents.
-func (s *AgentServer) BroadcastUpdate(ctx context.Context, update model.ScopeUpdate) error {
-	updateType := scopeUpdateTypeString(update.Type)
-	ctx, span := s.tracer.StartSpan(ctx, "AgentService.BroadcastUpdate", map[string]string{
-		"omnimesh.update.type": updateType,
-	})
-	defer span.End()
-
-	s.mu.RLock()
-	streams := make(map[string]omnimeshv1.AgentService_AgentStreamServer, len(s.activeStreams))
-	for nodeID, stream := range s.activeStreams {
-		streams[nodeID] = stream
-	}
-	s.mu.RUnlock()
-
-	protoUpdate := scopeUpdateToProto(update)
-	s.setServiceSPIFFEIDs(protoUpdate.Services)
-
-	var (
-		errs []error
-		mu   sync.Mutex
-		wg   sync.WaitGroup
-	)
-
-	for nodeID, stream := range streams {
-		wg.Add(1)
-		go func(nID string, st omnimeshv1.AgentService_AgentStreamServer) {
-			defer wg.Done()
-			if err := st.Send(&omnimeshv1.AgentStreamResponse{
-				Payload: &omnimeshv1.AgentStreamResponse_ScopeUpdate{ScopeUpdate: protoUpdate},
-			}); err != nil {
-				mu.Lock()
-				errs = append(errs, fmt.Errorf("node %s: %w", nID, err))
-				mu.Unlock()
-				return
-			}
-			s.metrics.IncrCounter(ctx, model.MetricCPScopeUpdatesTotal, map[string]string{
-				"node_id":     nID,
-				"update_type": updateType,
-			})
-		}(nodeID, stream)
-	}
-
-	wg.Wait()
-
-	if len(errs) > 0 {
-		err := fmt.Errorf("broadcast scope update: %w", errors.Join(errs...))
-		span.SetError(err)
-		return err
-	}
-
-	return nil
-}
-
-func (s *AgentServer) countPlatformLocked(platform string) int {
-	count := 0
-	for _, p := range s.activeNodePlatforms {
-		if p == platform {
-			count++
-		}
-	}
-	return count
 }
 
 func scopeUpdateTypeString(t model.ScopeUpdateType) string {

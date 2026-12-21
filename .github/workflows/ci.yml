@@ -53,6 +53,21 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
 
+  # Finds unsafe access to shared memory that the other test jobs cannot see.
+  race:
+    name: Race detector
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go test -race ./...
+
   # Platforms without a test job above. They only have to compile.
   build:
     name: Build (${{ matrix.goos }}-${{ matrix.goarch }})

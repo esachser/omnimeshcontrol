@@ -218,3 +218,37 @@ func TestAgentScopeAppService_GetAgentScope_NormalizesServiceProtocols(t *testin
 		}
 	}
 }
+
+// Agents were told to remove the routes of a draining node when its drain began, and
+// are not told again when they are deleted. A full configuration must not bring them
+// back.
+func TestAgentScopeAppService_GetAgentScope_LeavesOutDrainingNodes(t *testing.T) {
+	ctx := context.Background()
+	resources := apptest.NewMockResourceStore()
+	state := apptest.NewMockStateStore()
+	depStore := apptest.NewMockDependencyStore()
+	routes := apptest.NewMockRouteDistributor()
+	for id, status := range map[string]model.NodeStatus{
+		"node-active":   model.NodeStatusActive,
+		"node-draining": model.NodeStatusDraining,
+	} {
+		if err := state.PersistNode(ctx, id, &model.Node{ID: id, Addr: id + ":15008", Status: status}, 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := routes.AnnounceRoute(ctx, model.TargetRoute{
+			Name: "payments-" + id, Namespace: "prod", TargetService: "payments", NodeID: id,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := NewAgentScopeAppService(resources, state, apptest.NewMockTrafficPolicyStore(), apptest.NewMockEndpointHealthStore(),
+		depStore, routes, nil, authz.NewAuthzAppService(resources, depStore, nil, nil), nil, nil)
+
+	scope, err := app.GetAgentScope(ctx, "node-a")
+	if err != nil {
+		t.Fatalf("GetAgentScope() error = %v", err)
+	}
+	if len(scope.Routes) != 1 || scope.Routes[0].NodeID != "node-active" {
+		t.Errorf("routes = %+v, want only the one of node-active", scope.Routes)
+	}
+}

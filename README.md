@@ -337,6 +337,8 @@ spec:
 - **Port 9091 (`AgentService`)**: Bidirectional streaming endpoint (`AgentStream`).
   - **Agent ➔ Control Plane**: `RegisterNodeRequest`, `HealthReport`, `UpdateNodeServicesRequest`, `DrainNodeRequest`.
   - **Control Plane ➔ Agent**: `ScopeSnapshot` (complete configuration on connect) and `ScopeUpdate` (`ADD`, `MODIFY`, `REMOVE` events for services, routes, policies, health, and authorization).
+  - Each agent has its own queue of up to 1,024 updates, so a slow agent does not delay the others. When its queue is full, the updates are dropped and the agent gets a new `ScopeSnapshot`, which always replaces the whole configuration.
+  - A node has one stream. A newer one replaces it, so an agent can reconnect before the loss of its old connection is noticed.
 
 ### Multi-Network Locality & Target Routing
 - Manages routing across distinct network zones (`NetworkTarget`).

@@ -76,6 +76,9 @@ func (s *NodeUpdateService) handleEvent(ctx context.Context, event outbound.Node
 		}
 
 		if event.Node.Status != model.NodeStatusDraining {
+			// The node may have registered again after a drain. From now on, the
+			// removal of its routes must be announced.
+			s.drainingNodes.Delete(event.Node.ID)
 			return
 		}
 

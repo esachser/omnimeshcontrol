@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package grpcadapter
+
+import (
+	"context"
+	"fmt"
+	"sync"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	omnimeshv1 "github.com/esachser/omnimeshcontrol/api/gen/omnimesh/v1"
+	"github.com/esachser/omnimeshcontrol/internal/domain/model"
+)
+
+// agentQueueSize is how many updates may wait for one agent. An agent that falls
+// further behind gets a new full configuration instead.
+const agentQueueSize = 1024
+
+// agentConn is the sending side of one agent stream. Any goroutine may queue
+// updates; only runSender writes to the stream, because gRPC allows one Send at a
+// time.
+type agentConn struct {
+	nodeID   string
+	addr     string
+	platform string
+	stream   omnimeshv1.AgentService_AgentStreamServer
+	// ctx ends when the stream ends or a newer stream of the node replaces it.
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+	// wake tells runSender that there is something to send.
+	wake chan struct{}
+
+	// connected is guarded by AgentServer.mu. It is set once the node is registered.
+	connected bool
+
+	mu    sync.Mutex
+	queue []queuedUpdate
+	// needSnapshot means that the agent needs the full configuration next. Updates
+	// are not queued while it is set, because that configuration is read later and
+	// so includes them.
+	needSnapshot bool
+}
+
+type queuedUpdate struct {
+	updateType string
+	msg        *omnimeshv1.AgentStreamResponse
+}
+
+// newAgentConn returns the sending side of stream. Its first message is the full
+// configuration.
+func newAgentConn(stream omnimeshv1.AgentService_AgentStreamServer, nodeID, addr, platform string) *agentConn {
+	ctx, cancel := context.WithCancelCause(stream.Context())
+	return &agentConn{
+		nodeID:       nodeID,
+		addr:         addr,
+		platform:     platform,
+		stream:       stream,
+		ctx:          ctx,
+		cancel:       cancel,
+		wake:         make(chan struct{}, 1),
+		needSnapshot: true,
+	}
+}
+
+// enqueue adds an update without waiting for the agent. It reports true when the
+// queue was full: the queue is then dropped, and the agent gets a new full
+// configuration.
+func (c *agentConn) enqueue(update queuedUpdate) (overflowed bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.needSnapshot {
+		return false
+	}
+	if len(c.queue) >= agentQueueSize {
+		c.queue = nil
+		c.needSnapshot = true
+		overflowed = true
+	} else {
+		c.queue = append(c.queue, update)
+	}
+	select {
+	case c.wake <- struct{}{}:
+	default:
+	}
+	return overflowed
+}
+
+// takeQueue empties the queue. When snapshot is true, the full configuration must
+// be read after this call and sent before any update queued from now on.
+func (c *agentConn) takeQueue() (updates []queuedUpdate, snapshot bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	updates, snapshot = c.queue, c.needSnapshot
+	c.queue, c.needSnapshot = nil, false
+	return updates, snapshot
+}
+
+// snapshotNeeded reports whether the updates already taken are out of date.
+func (c *agentConn) snapshotNeeded() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.needSnapshot
+}
+
+// nodeSlot lets one stream at a time act for a node.
+type nodeSlot struct {
+	// turn is held by the stream that acts for the node, until its cleanup is done.
+	turn chan struct{}
+	// current is the node's newest stream, or nil. It may still wait for its turn.
+	current *agentConn
+	// streams counts the streams that use the slot, so that it can be deleted.
+	streams int
+}
+
+// claimNode makes conn the current stream of its node. It ends the previous one and
+// waits until that one's cleanup is done, so that the cleanup cannot disconnect the
+// node that conn registers. On success the caller must call releaseNode.
+func (s *AgentServer) claimNode(conn *agentConn) error {
+	s.mu.Lock()
+	slot := s.nodes[conn.nodeID]
+	if slot == nil {
+		slot = &nodeSlot{turn: make(chan struct{}, 1)}
+		s.nodes[conn.nodeID] = slot
+	}
+	previous := slot.current
+	slot.current = conn
+	slot.streams++
+	s.mu.Unlock()
+
+	if previous != nil {
+		s.logger.Warn("agent stream replaced by a newer one of the same node",
+			"nodeID", conn.nodeID, "oldAddr", previous.addr, "newAddr", conn.addr)
+		previous.cancel(status.Errorf(codes.Aborted, "replaced by a newer stream of node %q", conn.nodeID))
+	}
+
+	select {
+	case slot.turn <- struct{}{}:
+		return nil
+	case <-conn.ctx.Done():
+		s.leaveNode(conn)
+		return context.Cause(conn.ctx)
+	}
+}
+
+// releaseNode ends conn's turn. Call it after the stream's cleanup.
+func (s *AgentServer) releaseNode(conn *agentConn) {
+	s.mu.RLock()
+	slot := s.nodes[conn.nodeID]
+	s.mu.RUnlock()
+	<-slot.turn
+	s.leaveNode(conn)
+}
+
+func (s *AgentServer) leaveNode(conn *agentConn) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	slot := s.nodes[conn.nodeID]
+	if slot.current == conn {
+		slot.current = nil
+	}
+	slot.streams--
+	if slot.streams == 0 {
+		delete(s.nodes, conn.nodeID)
+	}
+}
+
+// setConnected records whether conn receives updates, and updates the gauge of
+// connected nodes.
+func (s *AgentServer) setConnected(conn *agentConn, connected bool) {
+	s.mu.Lock()
+	conn.connected = connected
+	count := 0
+	for _, slot := range s.nodes {
+		if c := slot.current; c != nil && c.connected && c.platform == conn.platform {
+			count++
+		}
+	}
+	// Set under the lock, so that an older count cannot overwrite a newer one.
+	s.metrics.SetGauge(context.WithoutCancel(conn.ctx), model.MetricCPNodesConnected, float64(count), map[string]string{
+		"platform": conn.platform,
+	})
+	s.mu.Unlock()
+}
+
+// connectedAgents returns the current stream of every connected node.
+func (s *AgentServer) connectedAgents() []*agentConn {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	conns := make([]*agentConn, 0, len(s.nodes))
+	for _, slot := range s.nodes {
+		if slot.current != nil && slot.current.connected {
+			conns = append(conns, slot.current)
+		}
+	}
+	return conns
+}
+
+// connectedAgent returns the current stream of a node, or nil.
+func (s *AgentServer) connectedAgent(nodeID string) *agentConn {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if slot := s.nodes[nodeID]; slot != nil && slot.current != nil && slot.current.connected {
+		return slot.current
+	}
+	return nil
+}
+
+// queueUpdate queues an update for one agent and returns without waiting for it.
+func (s *AgentServer) queueUpdate(ctx context.Context, conn *agentConn, update queuedUpdate) {
+	if !conn.enqueue(update) {
+		return
+	}
+	s.logger.Warn("agent is too slow: its waiting updates are replaced by a new full configuration",
+		"nodeID", conn.nodeID, "queueSize", agentQueueSize)
+	s.metrics.IncrCounter(ctx, model.MetricCPScopeResyncsTotal, map[string]string{
+		"node_id": conn.nodeID,
+	})
+}
+
+// runSender sends the full configuration and then the queued updates, until the
+// stream ends or a message cannot be sent. AgentStream starts it and ends it through
+// conn.ctx.
+func (s *AgentServer) runSender(conn *agentConn) error {
+	for {
+		updates, snapshot := conn.takeQueue()
+		if snapshot {
+			if err := s.sendSnapshot(conn); err != nil {
+				return err
+			}
+			continue
+		}
+		for _, update := range updates {
+			if conn.ctx.Err() != nil {
+				return context.Cause(conn.ctx)
+			}
+			if conn.snapshotNeeded() {
+				break
+			}
+			if err := conn.stream.Send(update.msg); err != nil {
+				return status.Errorf(codes.Unavailable, "send scope update: %v", err)
+			}
+			s.metrics.IncrCounter(conn.ctx, model.MetricCPScopeUpdatesTotal, map[string]string{
+				"node_id":     conn.nodeID,
+				"update_type": update.updateType,
+			})
+		}
+		if len(updates) > 0 {
+			continue
+		}
+		select {
+		case <-conn.wake:
+		case <-conn.ctx.Done():
+			return context.Cause(conn.ctx)
+		}
+	}
+}
+
+// sendSnapshot reads the agent's full configuration and sends it. An agent waits for
+// it before it applies any update, so when it cannot be read the stream must end and
+// the agent connect again.
+func (s *AgentServer) sendSnapshot(conn *agentConn) error {
+	ctx, span := s.tracer.StartSpan(conn.ctx, "AgentService.SendScopeSnapshot", map[string]string{
+		"omnimesh.node": conn.nodeID,
+	})
+	defer span.End()
+
+	scope, err := s.scopeManager.GetAgentScope(ctx, conn.nodeID)
+	if err != nil {
+		span.SetError(err)
+		if conn.ctx.Err() != nil {
+			return context.Cause(conn.ctx)
+		}
+		s.logger.Error("agent stream ended: its full configuration cannot be read", "nodeID", conn.nodeID, "error", err)
+		return status.Errorf(codes.Unavailable, "read the full configuration: %v", err)
+	}
+	snapshot := scopeToProto(scope)
+	s.setServiceSPIFFEIDs(snapshot.Services)
+	if err := conn.stream.Send(&omnimeshv1.AgentStreamResponse{
+		Payload: &omnimeshv1.AgentStreamResponse_ScopeSnapshot{ScopeSnapshot: snapshot},
+	}); err != nil {
+		span.SetError(err)
+		return status.Errorf(codes.Unavailable, "send scope snapshot: %v", err)
+	}
+	s.metrics.IncrCounter(ctx, model.MetricCPScopeSnapshotsTotal, map[string]string{
+		"node_id": conn.nodeID,
+	})
+	return nil
+}
+
+// received is one result of stream.Recv.
+type received struct {
+	msg *omnimeshv1.AgentStreamRequest
+	err error
+}
+
+// receive passes the agent's messages to the stream handler, which can then also
+// react to the end of conn.ctx. It stops at the first error or when conn.ctx ends.
+func receive(conn *agentConn) <-chan received {
+	messages := make(chan received)
+	go func() {
+		for {
+			msg, err := conn.stream.Recv()
+			select {
+			case messages <- received{msg: msg, err: err}:
+			case <-conn.ctx.Done():
+				return
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	return messages
+}
+
+// PushUpdate queues a differential scope update for a specific agent node. It
+// returns an error when the agent is not connected, and does not wait until the
+// update is sent.
+func (s *AgentServer) PushUpdate(ctx context.Context, nodeID string, update model.ScopeUpdate) error {
+	ctx, span := s.tracer.StartSpan(ctx, "AgentService.PushUpdate", map[string]string{
+		"omnimesh.node":        nodeID,
+		"omnimesh.update.type": scopeUpdateTypeString(update.Type),
+	})
+	defer span.End()
+
+	conn := s.connectedAgent(nodeID)
+	if conn == nil {
+		err := fmt.Errorf("active stream not found for node %q", nodeID)
+		span.SetError(err)
+		return err
+	}
+	s.queueUpdate(ctx, conn, s.newQueuedUpdate(update))
+	return nil
+}
+
+// BroadcastUpdate queues a differential scope update for all connected agents. It
+// does not wait until the update is sent.
+func (s *AgentServer) BroadcastUpdate(ctx context.Context, update model.ScopeUpdate) error {
+	ctx, span := s.tracer.StartSpan(ctx, "AgentService.BroadcastUpdate", map[string]string{
+		"omnimesh.update.type": scopeUpdateTypeString(update.Type),
+	})
+	defer span.End()
+
+	queued := s.newQueuedUpdate(update)
+	for _, conn := range s.connectedAgents() {
+		s.queueUpdate(ctx, conn, queued)
+	}
+	return nil
+}
+
+// newQueuedUpdate builds the message of an update. Agents share it, so it must not
+// be changed afterwards.
+func (s *AgentServer) newQueuedUpdate(update model.ScopeUpdate) queuedUpdate {
+	protoUpdate := scopeUpdateToProto(update)
+	s.setServiceSPIFFEIDs(protoUpdate.Services)
+	return queuedUpdate{
+		updateType: scopeUpdateTypeString(update.Type),
+		msg: &omnimeshv1.AgentStreamResponse{
+			Payload: &omnimeshv1.AgentStreamResponse_ScopeUpdate{ScopeUpdate: protoUpdate},
+		},
+	}
+}

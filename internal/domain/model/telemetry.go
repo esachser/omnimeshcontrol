@@ -85,6 +85,7 @@ const (
 	// Scoped Distribution (§4.8)
 	MetricCPScopeSnapshotsTotal   = "omnimesh.cp.scope.snapshots.total"
 	MetricCPScopeUpdatesTotal     = "omnimesh.cp.scope.updates.total"
+	MetricCPScopeResyncsTotal     = "omnimesh.cp.scope.resyncs.total"
 	MetricCPScopeOnDemandTotal    = "omnimesh.cp.scope.ondemand.total"
 	MetricCPScopeServicesPerAgent = "omnimesh.cp.scope.services_per_agent"
 

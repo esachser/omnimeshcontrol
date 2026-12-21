@@ -25,6 +25,7 @@ message AgentStreamRequest {
     HealthReport health_report = 2;
     UpdateNodeServicesRequest update_node_services = 4;
     DrainNodeRequest drain_node = 5;
+    ConfigConfirmation config_confirmation = 6;
   }
 }
 
@@ -35,6 +36,18 @@ message RegisterNodeRequest {
   map<string, string> labels = 4;
   repeated NodeServiceInfo services = 5; // ServiceIDs in "namespace/name" format
   string target = 6; // NetworkTarget the agent belongs to
+  // The agent sends a ConfigConfirmation for every message with a version. Agents
+  // that do not set this are older, and the control plane cannot tell whether they
+  // are up to date.
+  bool confirms_config = 7;
+}
+
+// ConfigConfirmation says that the agent has applied all messages up to a version.
+message ConfigConfirmation {
+  uint64 version = 1; // AgentStreamResponse.version
+  // Why the agent's configuration is not fully in effect. Empty when it is. The
+  // agent repeats it until the problem is solved.
+  string error = 2;
 }
 
 message HealthReport {
@@ -79,6 +92,11 @@ message AgentStreamResponse {
     ScopeSnapshot scope_snapshot = 1;
     ScopeUpdate scope_update = 2;
   }
+  // version numbers the messages of one stream: 1 for the first one, then always one
+  // more. An agent that sees another number has missed a message, and must connect
+  // again to get a new snapshot. 0 comes from an older control plane, which expects
+  // no confirmation.
+  uint64 version = 3;
 }
 
 message ScopeSnapshot {

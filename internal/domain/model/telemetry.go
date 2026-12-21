@@ -86,6 +86,9 @@ const (
 	MetricCPScopeSnapshotsTotal   = "omnimesh.cp.scope.snapshots.total"
 	MetricCPScopeUpdatesTotal     = "omnimesh.cp.scope.updates.total"
 	MetricCPScopeResyncsTotal     = "omnimesh.cp.scope.resyncs.total"
+	MetricCPScopeAgents           = "omnimesh.cp.scope.agents"
+	MetricCPScopeUnconfirmed      = "omnimesh.cp.scope.unconfirmed"
+	MetricCPScopeApplyErrorsTotal = "omnimesh.cp.scope.apply_errors.total"
 	MetricCPScopeOnDemandTotal    = "omnimesh.cp.scope.ondemand.total"
 	MetricCPScopeServicesPerAgent = "omnimesh.cp.scope.services_per_agent"
 

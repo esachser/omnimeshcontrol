@@ -71,7 +71,7 @@ type StateStore interface {
 	WatchTargetRoutes(ctx context.Context) (<-chan TargetRouteStateEvent, error)
 
 	// WatchNodes returns a channel of events for node state changes.
-	// Used by NodeUpdateService to detect DRAINING status transitions.
+	// Used by the RouteDistributor to detect when a node drains or registers again.
 	WatchNodes(ctx context.Context) (<-chan NodeStateEvent, error)
 }
 

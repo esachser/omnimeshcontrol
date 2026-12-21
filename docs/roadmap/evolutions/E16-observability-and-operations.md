@@ -35,7 +35,7 @@ The authorization logic exists twice, in the control plane evaluator and in the 
 - [ ] E16-1 Structured logs in the data plane, and a sampled access log
 - [ ] E16-2 Windows Event Log and journald output
 - [ ] E16-3 Health and readiness endpoints in the agent
-- [ ] E16-4 `status` and `doctor`
+- [ ] E16-4 `status` and `doctor`, including whether each agent applied its configuration (known since E06-4)
 - [ ] E16-5 One shared authorization engine, and `explain`
 - [ ] E16-6 `support-bundle`
 - [ ] E16-7 Grafana dashboards and alert rules, tested in the lab

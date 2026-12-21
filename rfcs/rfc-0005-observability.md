@@ -192,6 +192,9 @@ All metrics use the `omnimesh.` prefix. Dimensions (labels/attributes) follow Op
 | `omnimesh.cp.scope.snapshots.total` | Counter | Full scope snapshots sent to agents | `node_id` |
 | `omnimesh.cp.scope.updates.total` | Counter | Incremental scope updates | `node_id`, `update_type` |
 | `omnimesh.cp.scope.resyncs.total` | Counter | Times an agent was too slow, so its waiting updates were replaced by a full snapshot | `node_id` |
+| `omnimesh.cp.scope.agents` | Gauge | Connected agents by whether they applied their configuration: `up_to_date`, `pending`, `late` (no progress for 30 seconds), `failed` (the agent reported an error) or `unknown` (an older agent, which confirms nothing) | `status` |
+| `omnimesh.cp.scope.unconfirmed` | Gauge | Messages that the agent has not confirmed, including those not sent yet. Not recorded for `unknown` agents | `node_id` |
+| `omnimesh.cp.scope.apply_errors.total` | Counter | Times an agent reported a new error while applying its configuration | `node_id` |
 | `omnimesh.cp.scope.ondemand.total` | Counter | On-demand service resolution queries | `node_id`, `result` |
 | `omnimesh.cp.scope.services_per_agent` | Histogram | Number of services in each agent's scope | — |
 

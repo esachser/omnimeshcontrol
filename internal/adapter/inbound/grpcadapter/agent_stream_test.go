@@ -108,8 +108,19 @@ func openStream(t *testing.T, srv *AgentServer, nodeID string, paused chan struc
 	return openStreamAs(t, srv, nodeID, paused, context.Background())
 }
 
+// openOldStream is openStream with an agent that does not confirm its configuration.
+func openOldStream(t *testing.T, srv *AgentServer, nodeID string) *fakeStream {
+	t.Helper()
+	return openStreamWith(t, srv, &omnimeshv1.RegisterNodeRequest{NodeId: nodeID, Platform: "linux"}, nil, context.Background())
+}
+
 // openStreamAs is openStream with the peer that parent holds.
 func openStreamAs(t *testing.T, srv *AgentServer, nodeID string, paused chan struct{}, parent context.Context) *fakeStream {
+	t.Helper()
+	return openStreamWith(t, srv, &omnimeshv1.RegisterNodeRequest{NodeId: nodeID, Platform: "linux", ConfirmsConfig: true}, paused, parent)
+}
+
+func openStreamWith(t *testing.T, srv *AgentServer, reg *omnimeshv1.RegisterNodeRequest, paused chan struct{}, parent context.Context) *fakeStream {
 	t.Helper()
 	ctx, cancel := context.WithCancel(parent)
 	f := &fakeStream{
@@ -119,7 +130,7 @@ func openStreamAs(t *testing.T, srv *AgentServer, nodeID string, paused chan str
 		result: make(chan error, 1),
 	}
 	f.in <- &omnimeshv1.AgentStreamRequest{Payload: &omnimeshv1.AgentStreamRequest_RegisterNode{
-		RegisterNode: &omnimeshv1.RegisterNodeRequest{NodeId: nodeID, Platform: "linux"},
+		RegisterNode: reg,
 	}}
 	stopped := make(chan struct{})
 	go func() {

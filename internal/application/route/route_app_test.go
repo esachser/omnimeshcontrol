@@ -12,7 +12,7 @@ import (
 
 func TestRouteAppService_ApplyAndGet(t *testing.T) {
 	state := apptest.NewMockStateStore()
-	app := NewRouteAppService(nil, state, nil, nil)
+	app := NewRouteAppService(state, nil)
 	ctx := context.Background()
 
 	route := &model.TargetRoute{
@@ -45,7 +45,7 @@ func TestRouteAppService_ApplyAndGet(t *testing.T) {
 
 func TestRouteAppService_ApplyValidation(t *testing.T) {
 	state := apptest.NewMockStateStore()
-	app := NewRouteAppService(nil, state, nil, nil)
+	app := NewRouteAppService(state, nil)
 	ctx := context.Background()
 
 	tests := []struct {
@@ -113,7 +113,7 @@ func TestRouteAppService_ApplyValidation(t *testing.T) {
 
 func TestRouteAppService_Delete(t *testing.T) {
 	state := apptest.NewMockStateStore()
-	app := NewRouteAppService(nil, state, nil, nil)
+	app := NewRouteAppService(state, nil)
 	ctx := context.Background()
 
 	route := &model.TargetRoute{Name: "test-route", Namespace: "default", NodeID: "node-1", TargetService: "svc"}
@@ -131,7 +131,7 @@ func TestRouteAppService_Delete(t *testing.T) {
 
 func TestRouteAppService_List(t *testing.T) {
 	state := apptest.NewMockStateStore()
-	app := NewRouteAppService(nil, state, nil, nil)
+	app := NewRouteAppService(state, nil)
 	ctx := context.Background()
 
 	app.Apply(ctx, &model.TargetRoute{Name: "route-a", Namespace: "ns1", NodeID: "node-1", TargetService: "svc"})

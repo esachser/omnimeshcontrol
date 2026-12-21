@@ -138,7 +138,7 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 	platform := platformFromString(reg.Platform)
 	platformStr := platform.String()
 
-	conn := newAgentConn(stream, nodeID, reg.Addr, platformStr)
+	conn := newAgentConn(stream, nodeID, reg.Addr, platformStr, reg.ConfirmsConfig)
 	defer conn.cancel(nil)
 	ctx = conn.ctx
 	if err := s.claimNode(conn); err != nil {
@@ -221,6 +221,8 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 		case *omnimeshv1.AgentStreamRequest_DrainNode:
 			s.handleDrainNode(ctx, payload.DrainNode, nodeID)
 			return nil
+		case *omnimeshv1.AgentStreamRequest_ConfigConfirmation:
+			s.handleConfigConfirmation(ctx, payload.ConfigConfirmation, conn)
 		default:
 			s.logger.Warn("unknown agent message type", "nodeID", nodeID)
 		}

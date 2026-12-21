@@ -23,7 +23,7 @@ All from reading the code.
 | 7 | The agent needs the control plane at first start, and reconnects at a fixed interval. | No start during an outage, and a reconnect storm after it |
 | 8 | The control plane's default Windows selector was `windows:process-name:<service>.exe`, which SPIRE's Windows attestor does not produce (found 2026-12-20, checked against SPIRE's attestor docs). Tests also used `unix:pid`, which does not exist either. | On Windows, the SPIRE entries created for services never matched a process, so no service received an SVID |
 | 9 | The snapshot includes the routes of nodes that are draining, and the later removal of those routes is not announced, because connected agents were told when the drain began (`scope_app.go`, `etcd_route_distributor.go`; found 2026-12-21). | An agent that gets a snapshot during a drain keeps routes to a node that is gone, until its next snapshot. Fixed: the snapshot leaves these routes out |
-| 10 | A node that drains and then registers again, before its old lease ends, still counts as draining in the control plane (`node_update_app.go`; found 2026-12-21). | When it later loses a route, agents are not told and keep the route. Not fixed yet |
+| 10 | A node that drains and then registers again, before its old lease ends, still counts as draining in the control plane (`node_update_app.go`; found 2026-12-21). | When it later loses a route, agents are not told and keep the route. Fixed: registering again ends the drain |
 
 ## Proposal
 

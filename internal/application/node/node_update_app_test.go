@@ -101,6 +101,31 @@ func TestNodeUpdateService_IsNodeDraining(t *testing.T) {
 	}
 }
 
+// A node that registers again within its grace period is not deleted first. It no
+// longer drains, so the later removal of its routes must be announced again.
+func TestNodeUpdateService_RegisteringAgainEndsTheDrain(t *testing.T) {
+	svc := NewNodeUpdateService(apptest.NewMockStateStore(), apptest.NewMockScopeDistributor(), nil)
+	ctx := context.Background()
+
+	for _, step := range []struct {
+		status model.NodeStatus
+		want   bool
+	}{
+		{model.NodeStatusActive, false},
+		{model.NodeStatusDraining, true},
+		{model.NodeStatusActive, false},
+		{model.NodeStatusDraining, true},
+	} {
+		svc.handleEvent(ctx, outbound.NodeStateEvent{
+			Type: outbound.StateEventPut,
+			Node: &model.Node{ID: "node-x", Status: step.status},
+		})
+		if got := svc.IsNodeDraining("node-x"); got != step.want {
+			t.Errorf("after status %v: IsNodeDraining() = %v, want %v", step.status, got, step.want)
+		}
+	}
+}
+
 func TestNodeUpdateService_IgnoresNonDrainPuts(t *testing.T) {
 	state := apptest.NewMockStateStore()
 	dist := apptest.NewMockScopeDistributor()

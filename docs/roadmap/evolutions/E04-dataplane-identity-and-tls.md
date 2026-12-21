@@ -26,6 +26,7 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 | 8 | A policy with action `DRY_RUN` **allows** traffic that default deny would have blocked. | `authz/engine.go`, step 6 | Adding a policy "just to log" can open access. It may be intended, but must be decided and documented. Decided and fixed in E04-6: it only logs |
 | 9 | If the driver is absent, startup logs success and the error only appears later in the log. | `orchestrator.go`, WFP `Run` | Services look protected but are not. Fixed in E04-7: startup waits for capture, and `/readyz` reports it |
 | 10 | The source node is read from `x-omnimesh-source-node`, which the caller writes and the receiver cannot verify. | `hbone/server.go`, `authz/engine.go` | Any instance of a service can pass a rule that selects source instances by label, by naming another node, an unknown node or none. Labels of another service cannot be borrowed. Found by the E04-8 tests and documented in the specs |
+| 11 | When a process matches the SPIRE selectors of two services, the agent uses the first certificate SPIRE returns. | `spiffe/delegated_provider.go` | A process could call with another service's identity, and a valid tunnel could be refused. Found on 2026-12-21 by testing E04-3 against a real SPIRE agent. Fixed: the agent answers as the service asked for, refuses calls from such a process, and logs a warning |
 
 ## Proposal
 

@@ -70,6 +70,7 @@ const (
 	MetricCPIdentityRegistrationsTotal      = "omnimesh.cp.identity.registrations.total"
 	MetricCPIdentityRegistrationsDurationMs = "omnimesh.cp.identity.registrations.duration_ms"
 	MetricCPIdentityDeregistrationsTotal    = "omnimesh.cp.identity.deregistrations.total"
+	MetricCPIdentityUnprovenServicesTotal   = "omnimesh.cp.identity.unproven_services.total"
 
 	// DNS (§4.6)
 	MetricCPDNSUpsertsTotal      = "omnimesh.cp.dns.upserts.total"

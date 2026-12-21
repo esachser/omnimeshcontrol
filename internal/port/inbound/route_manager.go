@@ -16,6 +16,8 @@ type RouteManager interface {
 	Get(ctx context.Context, namespace, name, serviceName, nodeId string) (*model.TargetRoute, error)
 	// List returns all target routes, optionally filtered by namespace.
 	List(ctx context.Context, namespace string) ([]*model.TargetRoute, error)
+	// ListByNode returns the target routes of a node.
+	ListByNode(ctx context.Context, nodeId string) ([]*model.TargetRoute, error)
 	// Delete removes a target route.
 	Delete(ctx context.Context, namespace, name, serviceName, nodeId string) error
 	// DeleteByNodeId removes all target routes for a given node id.

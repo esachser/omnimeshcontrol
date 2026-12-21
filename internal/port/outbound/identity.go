@@ -16,3 +16,12 @@ type IdentityManager interface {
 	// DeregisterWorkload removes the SPIFFE identity for a mesh service.
 	DeregisterWorkload(ctx context.Context, serviceID model.ServiceID) error
 }
+
+// ServiceProofVerifier checks the JWT-SVIDs with which nodes prove the services
+// they announce.
+type ServiceProofVerifier interface {
+	// VerifyServiceProof returns the SPIFFE ID token was issued to, after checking
+	// its signature against the trust bundle, its expiry and that it is meant for
+	// audience.
+	VerifyServiceProof(ctx context.Context, token, audience string) (string, error)
+}

@@ -57,6 +57,12 @@ message NodeServiceInfo {
   string name = 2;
   string id = 3;
   map<string, string> labels = 4;
+  // JWT-SVID of the service, proving that the node runs it. Required when SPIRE is
+  // enabled, in registrations and in added services; the control plane gives no route
+  // to a service without a valid one. The audience must be
+  // "omnimesh:announce:" followed by the SPIFFE ID of the announcing node, so a
+  // token is of no use to another node. Not needed to remove a service.
+  string identity_token = 5;
 }
 
 enum EndpointHealthStatus {

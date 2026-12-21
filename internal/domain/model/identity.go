@@ -14,6 +14,17 @@ func ServiceSPIFFEID(trustDomain string, id ServiceID) string {
 	return fmt.Sprintf("spiffe://%s/ns/%s/sa/%s", trustDomain, id.Namespace, id.Name)
 }
 
+// serviceProofAudiencePrefix separates tokens that prove an announced service from
+// tokens a service requests for other purposes.
+const serviceProofAudiencePrefix = "omnimesh:announce:"
+
+// ServiceProofAudience returns the audience of the JWT-SVIDs with which the node
+// that holds nodeSPIFFEID proves the services it announces. Because it names the
+// node, a token taken from one node is refused when another node sends it.
+func ServiceProofAudience(nodeSPIFFEID string) string {
+	return serviceProofAudiencePrefix + nodeSPIFFEID
+}
+
 // ServiceIdentity represents the SPIFFE identity of a service in the mesh.
 // Each service receives a SPIFFE Verifiable Identity Document (SVID) that
 // enables mTLS authentication.

@@ -90,6 +90,17 @@ spire-server entry create \
 
 The selector must be one that SPIRE's workload attestor produces. On Windows these are `user_sid`, `user_name`, `group_sid`, `group_name` and `service_name`, plus `path` and `sha256` when the attestor has `discover_workload_path = true`. On Linux, `unix:uid`, `unix:user`, `unix:path` and the like.
 
+### Delegated identities on each machine
+
+The mesh agent asks the local SPIRE agent for the identities of the service processes on its node, through the Delegated Identity API on the admin socket. The SPIRE agent allows this only to the SPIFFE IDs in `authorized_delegates`, matched exactly, so the SPIRE agent of each machine must list the node ID of that machine:
+
+```
+admin_socket_path = "/var/run/spire/admin/admin.sock"
+authorized_delegates = ["spiffe://omnimesh.local/omnimesh/node/<node id>"]
+```
+
+The control plane does not use this API and does not need to be listed. The samples in `configs/` follow this.
+
 ### Which nodes may serve a service
 
 The control plane keeps no list of the services each node may announce. A grant list per node would be one more thing to administer and would add little security. Instead, the right to serve a service is the right to hold that service's SVID, which only the service's own SPIRE selectors decide:
@@ -98,8 +109,15 @@ The control plane keeps no list of the services each node may announce. A grant 
   - The control plane sends each service's SPIFFE ID in `ServiceInfo.spiffe_id`; the format lives only in `model.ServiceSPIFFEID`.
   - The caller sends a hash of that ID as the TLS server name (`<32 hex>.hbone.omnimesh.invalid`), so the name is a valid DNS label and does not show the service name on the wire. It accepts only a leaf certificate whose single URI SAN is the ID, and the ID is part of its connection cache key.
   - The receiving agent finds the process listening on each local service's port (the TCP table on Windows, `/proc` on Linux), asks SPIRE for its SVID with the Delegated Identity API, and answers with the one whose ID matches the server name. A tunnel on that connection may only reach that service.
+  - Each process should match the selectors of one service. If it matches more, the agent logs a warning. It still answers for each of them, but refuses the process's outgoing connections, because it cannot tell which service is calling.
   - Limits: the service's process must listen in the agent's network namespace, one process per port. macOS has no lookup yet (E13). There is no transition mode, so all agents must be upgraded together.
-- **Announcement (E06-2).** The agent proves each service it announces with a short-lived JWT-SVID of that service, whose audience is the control plane. The control plane verifies it against the trust bundle and drops services without a valid proof, so a false announcement cannot divert traffic either.
+- **Announcement (E06-2, implemented).** The agent proves each service it announces with a short-lived JWT-SVID of that service. The control plane verifies it against the trust bundle and gives no route to a service without a valid proof, so a false announcement cannot divert traffic either.
+  - The agent gets the token for the process listening on the service's port and sends it in `NodeServiceInfo.identity_token`, on registration and with each added service. Removing a service needs no token.
+  - The audience is `omnimesh:announce:` followed by the node's SPIFFE ID (`model.ServiceProofAudience`). The control plane has already checked that ID over mTLS, so a token taken from one node is refused when another node sends it.
+  - A refused service is logged and counted in `omnimesh.cp.identity.unproven_services.total`. It does not affect the node's other services.
+  - When a node registers again, the control plane removes its earlier routes that the registration does not prove.
+  - An agent that cannot prove a service yet, for example because its process has not started, tries again every 5 seconds and announces it once it can.
+  - Limits: the proof is checked when a service is announced, not continuously. If the service stops later, health checks and the data path check above cover it. The agent is not told when the control plane refuses a service. With SPIRE enabled, agents without this change get no routes, so both sides must be upgraded together. Without SPIRE, nothing is checked.
 
 ### Agent side
 

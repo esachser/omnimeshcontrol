@@ -7,6 +7,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"io"
@@ -26,9 +27,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
 	omnimeshv1 "github.com/esachser/omnimeshcontrol/api/gen/omnimesh/v1"
+	"github.com/esachser/omnimeshcontrol/internal/application/apptest"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
 	"github.com/esachser/omnimeshcontrol/internal/port/inbound"
 )
@@ -122,14 +125,23 @@ func (ca *testCA) svid(t *testing.T, id string) *x509svid.SVID {
 	return svid
 }
 
+// peerContext returns a context as gRPC builds it for a peer that presented id.
+func peerContext(t *testing.T, id string) context.Context {
+	t.Helper()
+	leaf := newTestCA(t, "omnimesh.local").svid(t, id).Certificates[0]
+	return peer.NewContext(context.Background(), &peer.Peer{AuthInfo: credentials.TLSInfo{
+		State: tls.ConnectionState{PeerCertificates: []*x509.Certificate{leaf}},
+	}})
+}
+
 // startAgentServer serves the agent API on localhost, with the server's mTLS setup
 // when serverCreds is set.
 func startAgentServer(t *testing.T, serverCreds credentials.TransportCredentials, ids *model.NodeIdentity) (string, *fakeNodeRegistrar) {
 	t.Helper()
 	registrar := &fakeNodeRegistrar{}
-	srv := NewAgentServer(registrar, nil, emptyScope{}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv := NewAgentServer(registrar, nil, emptyScope{}, apptest.NewMockRouteManager(), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if ids != nil {
-		srv.RequireNodeIdentity(*ids)
+		srv.RequireNodeIdentity(*ids, nil)
 	}
 	var opts []grpc.ServerOption
 	if serverCreds != nil {

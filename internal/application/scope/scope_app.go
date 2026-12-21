@@ -137,6 +137,11 @@ func (s *AgentScopeAppService) GetAgentScope(ctx context.Context, nodeID string)
 
 			destNode, nErr := s.state.GetNode(ctx, tr.NodeID)
 			if nErr == nil && destNode != nil {
+				// Connected agents were told to remove these routes when the drain
+				// began, and are not told again when the routes are deleted.
+				if destNode.Status == model.NodeStatusDraining {
+					continue
+				}
 				routeCopy.Address = destNode.Addr
 				routeCopy.Target = destNode.Target
 				if destNode.Target != reqTarget && destNode.Target != "" {

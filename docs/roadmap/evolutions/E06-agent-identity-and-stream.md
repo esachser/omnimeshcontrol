@@ -15,13 +15,14 @@ All from reading the code.
 | # | Finding | Consequence |
 | --- | --- | --- |
 | 1 | The agent's SPIFFE ID is only logged. It is not compared with the node id or with the services it announces. | Any accepted agent can register as another node, or announce any service and receive its traffic. Fixed in E06-1 and E06-2 |
-| 2 | `stream.Send` is called from several goroutines with no lock per stream. gRPC for Go does not allow that. | Corrupted messages or a crash under load |
-| 3 | The stream joins the active list before its snapshot is sent. | An update may arrive first and then be overwritten by an older snapshot |
-| 4 | When an old stream ends, it removes the node's entry without checking that it is still the current one. | A fast reconnect can disconnect the new stream and expire the node |
-| 5 | Every update goes to every agent and waits for all of them. | One slow agent delays the whole mesh |
+| 2 | `stream.Send` is called from several goroutines with no lock per stream. gRPC for Go does not allow that. | Corrupted messages or a crash under load. Fixed in E06-3 |
+| 3 | The stream joins the active list before its snapshot is sent. | An update may arrive first and then be overwritten by an older snapshot. Fixed in E06-3: the snapshot always comes first |
+| 4 | When an old stream ends, it removes the node's entry without checking that it is still the current one. | A fast reconnect can disconnect the new stream and expire the node. Fixed in E06-5 |
+| 5 | Every update goes to every agent and waits for all of them. | One slow agent delays the whole mesh. Fixed in E06-3 |
 | 6 | In the agent, removing one service deletes **all** cached health reports, because a condition compares a key with itself (`agent/control_plane.go`, `SendServiceUpdates`). | Wrong health after the next reconnect |
 | 7 | The agent needs the control plane at first start, and reconnects at a fixed interval. | No start during an outage, and a reconnect storm after it |
 | 8 | The control plane's default Windows selector was `windows:process-name:<service>.exe`, which SPIRE's Windows attestor does not produce (found 2026-12-20, checked against SPIRE's attestor docs). Tests also used `unix:pid`, which does not exist either. | On Windows, the SPIRE entries created for services never matched a process, so no service received an SVID |
+| 9 | The snapshot includes the routes of nodes that are draining, and the later removal of those routes is not announced, because connected agents were told when the drain began (`scope_app.go`, `etcd_route_distributor.go`; found 2026-12-21). | An agent that gets a snapshot during a drain keeps routes to a node that is gone, until its next snapshot. Not fixed yet |
 
 ## Proposal
 
@@ -34,9 +35,9 @@ All from reading the code.
 
 - [x] E06-1 Bind the SPIFFE ID to the node id (1). Node identity and enrollment are in [RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md)
 - [x] E06-2 Accept an announced service only with a valid JWT-SVID of that service, made for the announcing node (1). No per-node grant list (RFC-0007)
-- [ ] E06-3 One sender and one queue per stream (2, 5)
-- [ ] E06-4 Versioned snapshot and updates, with acknowledgement (3)
-- [ ] E06-5 Check that the stream is still current on cleanup (4)
+- [x] E06-3 One sender and one queue per stream (2, 3, 5)
+- [ ] E06-4 Versioned snapshot and updates, with acknowledgement
+- [x] E06-5 Check that the stream is still current on cleanup (4)
 - [x] E06-6 Fix the health cache (6)
 - [ ] E06-7 Backoff with jitter, and a snapshot on disk (7)
 - [ ] E06-8 Race tests with 1,000 simulated agents that connect and drop

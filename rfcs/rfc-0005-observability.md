@@ -191,6 +191,7 @@ All metrics use the `omnimesh.` prefix. Dimensions (labels/attributes) follow Op
 | --- | --- | --- | --- |
 | `omnimesh.cp.scope.snapshots.total` | Counter | Full scope snapshots sent to agents | `node_id` |
 | `omnimesh.cp.scope.updates.total` | Counter | Incremental scope updates | `node_id`, `update_type` |
+| `omnimesh.cp.scope.resyncs.total` | Counter | Times an agent was too slow, so its waiting updates were replaced by a full snapshot | `node_id` |
 | `omnimesh.cp.scope.ondemand.total` | Counter | On-demand service resolution queries | `node_id`, `result` |
 | `omnimesh.cp.scope.services_per_agent` | Histogram | Number of services in each agent's scope | — |
 

@@ -35,6 +35,8 @@ type AgentServer struct {
 	tracer         outbound.TraceExporter
 	// nodeIdentity, when set, requires each agent's SPIFFE ID to name its node.
 	nodeIdentity *model.NodeIdentity
+	// serviceProofs checks the services agents announce. It is used with nodeIdentity.
+	serviceProofs outbound.ServiceProofVerifier
 
 	mu                  sync.RWMutex
 	activeStreams       map[string]omnimeshv1.AgentService_AgentStreamServer
@@ -66,10 +68,13 @@ func NewAgentServer(
 }
 
 // RequireNodeIdentity makes every agent stream present the SPIFFE ID of the node
-// it registers as, as defined by ids. Call it before serving, when agents connect
-// over mTLS. Without it, node identities are not checked.
-func (s *AgentServer) RequireNodeIdentity(ids model.NodeIdentity) {
+// it registers as, as defined by ids, and prove each service it announces with a
+// JWT-SVID that proofs accepts. Call it before serving, when agents connect over
+// mTLS. Without it, neither nodes nor services are checked. With nil proofs, every
+// announced service is refused.
+func (s *AgentServer) RequireNodeIdentity(ids model.NodeIdentity, proofs outbound.ServiceProofVerifier) {
 	s.nodeIdentity = &ids
+	s.serviceProofs = proofs
 }
 
 // peerSPIFFEID returns the SPIFFE ID of the leaf certificate the peer presented
@@ -155,8 +160,15 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 		return status.Errorf(codes.Internal, "register node: %v", err)
 	}
 
-	// Persist TargetRoutes for the node's initial services.
-	for _, svcInfo := range reg.Services {
+	// Persist TargetRoutes for the node's initial services, and drop the routes of an
+	// earlier stream that the node cannot prove now.
+	services := s.provenServices(regCtx, nodeID, reg.Services)
+	if err := s.removeUnprovenRoutes(regCtx, nodeID, services); err != nil {
+		regSpan.SetError(err)
+		regSpan.End()
+		return status.Errorf(codes.Internal, "register node: remove unproven routes: %v", err)
+	}
+	for _, svcInfo := range services {
 		s.applyTargetRoute(regCtx, svcInfo, nodeID)
 	}
 	regSpan.End()
@@ -267,7 +279,7 @@ func (s *AgentServer) handleUpdateNodeServices(ctx context.Context, req *omnimes
 
 	var added, removed []model.ServiceID
 
-	for _, raw := range req.AddedServices {
+	for _, raw := range s.provenServices(ctx, nodeID, req.AddedServices) {
 		svcID := model.ServiceID{
 			Namespace: raw.Namespace,
 			Name:      raw.Name,

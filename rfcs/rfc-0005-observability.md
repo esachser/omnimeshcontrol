@@ -166,6 +166,7 @@ All metrics use the `omnimesh.` prefix. Dimensions (labels/attributes) follow Op
 | --- | --- | --- | --- |
 | `omnimesh.cp.identity.registrations.total` | Counter | SPIRE workload registrations | `namespace`, `result` |
 | `omnimesh.cp.identity.registrations.duration_ms` | Histogram | Registration latency | — |
+| `omnimesh.cp.identity.unproven_services.total` | Counter | Announced services refused because the node did not prove them (RFC-0007) | `node_id` |
 | `omnimesh.cp.identity.deregistrations.total` | Counter | SPIRE workload deregistrations | `namespace`, `result` |
 
 #### 4.6 DNS

@@ -613,6 +613,19 @@ func (m *MockRouteManager) List(_ context.Context, namespace string) ([]*model.T
 	return result, nil
 }
 
+func (m *MockRouteManager) ListByNode(_ context.Context, nodeId string) ([]*model.TargetRoute, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var result []*model.TargetRoute
+	for _, r := range m.Routes {
+		if r.NodeID == nodeId {
+			cp := *r
+			result = append(result, &cp)
+		}
+	}
+	return result, nil
+}
+
 func (m *MockRouteManager) Delete(_ context.Context, namespace, name, serviceName, nodeId string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

@@ -225,6 +225,8 @@ spec:
 
 With SPIRE enabled, `selectorSets` is required: there is no default and no control-plane-wide fallback, so the service owner states how SPIRE recognises the service's processes. Selectors within a set are AND-ed; each set becomes its own SPIRE entry. `windows:` and `unix:` selectors must be kinds SPIRE's attestors produce (for example `windows:service_name`, `windows:user_sid`, `windows:path`, `windows:sha256`, `unix:user`, `unix:uid`, `unix:path`). A service without selectors, or with an unknown kind, is refused when applied.
 
+The selectors also decide which nodes may serve the service. An agent announces a service only while a process matching the selectors listens on its port, and proves it with a token from SPIRE; otherwise the service gets no route from that node. The SPIRE agent of each machine must list the node's SPIFFE ID in `authorized_delegates` (see [RFC-0007](rfcs/rfc-0007-node-identity-and-enrollment.md) and `configs/`).
+
 #### 3. TrafficPolicy (`trafficpolicy-order.yaml`)
 ```yaml
 apiVersion: traffic.omnimesh.io/v1

@@ -105,6 +105,15 @@ func (s *RouteAppService) List(ctx context.Context, namespace string) ([]*model.
 	return s.state.ListTargetRoutes(ctx, namespace)
 }
 
+// ListByNode returns the target routes of a node.
+func (s *RouteAppService) ListByNode(ctx context.Context, nodeId string) ([]*model.TargetRoute, error) {
+	routes, err := s.state.ListTargetRoutesByNode(ctx, nodeId)
+	if err != nil {
+		return nil, fmt.Errorf("route list by node: %w", err)
+	}
+	return routes, nil
+}
+
 // Delete removes a target route.
 func (s *RouteAppService) Delete(ctx context.Context, namespace, name, serviceName, nodeId string) error {
 	ctx, span := s.tracer.StartSpan(ctx, "RouteAppService.Delete", map[string]string{

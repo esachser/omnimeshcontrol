@@ -281,7 +281,13 @@ func run(logger *slog.Logger) error {
 		if err != nil {
 			return fmt.Errorf("node identity: %w", err)
 		}
-		agentServer.RequireNodeIdentity(nodeIdentity)
+		// The SPIRE agent's JWT bundles check the proof each agent sends for a service.
+		jwtSource, err := spire.NewJWTSource(ctx, spireAgentAddr)
+		if err != nil {
+			return fmt.Errorf("service proofs: %w", err)
+		}
+		defer jwtSource.Close()
+		agentServer.RequireNodeIdentity(nodeIdentity, spire.NewServiceProofVerifier(jwtSource))
 		logger.Info("agents must present their node SPIFFE ID", "template", nodeIdentity.Template(), "trustDomain", spireTrustDomain)
 	}
 

@@ -643,11 +643,17 @@ func (*DrainNodeRequest) Descriptor() ([]byte, []int) {
 }
 
 type NodeServiceInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Namespace     string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Id            string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
-	Labels        map[string]string      `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Namespace string                 `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Id        string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	Labels    map[string]string      `protobuf:"bytes,4,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// JWT-SVID of the service, proving that the node runs it. Required when SPIRE is
+	// enabled, in registrations and in added services; the control plane gives no route
+	// to a service without a valid one. The audience must be
+	// "omnimesh:announce:" followed by the SPIFFE ID of the announcing node, so a
+	// token is of no use to another node. Not needed to remove a service.
+	IdentityToken string `protobuf:"bytes,5,opt,name=identity_token,json=identityToken,proto3" json:"identity_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -708,6 +714,13 @@ func (x *NodeServiceInfo) GetLabels() map[string]string {
 		return x.Labels
 	}
 	return nil
+}
+
+func (x *NodeServiceInfo) GetIdentityToken() string {
+	if x != nil {
+		return x.IdentityToken
+	}
+	return ""
 }
 
 type AgentStreamResponse struct {
@@ -2377,12 +2390,13 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\x19UpdateNodeServicesRequest\x12C\n" +
 	"\x0eadded_services\x18\x01 \x03(\v2\x1c.omnimesh.v1.NodeServiceInfoR\raddedServices\x12G\n" +
 	"\x10removed_services\x18\x02 \x03(\v2\x1c.omnimesh.v1.NodeServiceInfoR\x0fremovedServices\"\x12\n" +
-	"\x10DrainNodeRequest\"\xd0\x01\n" +
+	"\x10DrainNodeRequest\"\xf7\x01\n" +
 	"\x0fNodeServiceInfo\x12\x1c\n" +
 	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\tR\x02id\x12@\n" +
-	"\x06labels\x18\x04 \x03(\v2(.omnimesh.v1.NodeServiceInfo.LabelsEntryR\x06labels\x1a9\n" +
+	"\x06labels\x18\x04 \x03(\v2(.omnimesh.v1.NodeServiceInfo.LabelsEntryR\x06labels\x12%\n" +
+	"\x0eidentity_token\x18\x05 \x01(\tR\ridentityToken\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa4\x01\n" +

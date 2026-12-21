@@ -14,7 +14,7 @@ All from reading the code.
 
 | # | Finding | Consequence |
 | --- | --- | --- |
-| 1 | The agent's SPIFFE ID is only logged. It is not compared with the node id or with the services it announces. | Any accepted agent can register as another node, or announce any service and receive its traffic |
+| 1 | The agent's SPIFFE ID is only logged. It is not compared with the node id or with the services it announces. | Any accepted agent can register as another node, or announce any service and receive its traffic. Fixed in E06-1 and E06-2 |
 | 2 | `stream.Send` is called from several goroutines with no lock per stream. gRPC for Go does not allow that. | Corrupted messages or a crash under load |
 | 3 | The stream joins the active list before its snapshot is sent. | An update may arrive first and then be overwritten by an older snapshot |
 | 4 | When an old stream ends, it removes the node's entry without checking that it is still the current one. | A fast reconnect can disconnect the new stream and expire the node |
@@ -33,7 +33,7 @@ All from reading the code.
 ## Tasks
 
 - [x] E06-1 Bind the SPIFFE ID to the node id (1). Node identity and enrollment are in [RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md)
-- [ ] E06-2 Accept an announced service only with a valid JWT-SVID of that service, audience the control plane (1). No per-node grant list (RFC-0007)
+- [x] E06-2 Accept an announced service only with a valid JWT-SVID of that service, made for the announcing node (1). No per-node grant list (RFC-0007)
 - [ ] E06-3 One sender and one queue per stream (2, 5)
 - [ ] E06-4 Versioned snapshot and updates, with acknowledgement (3)
 - [ ] E06-5 Check that the stream is still current on cleanup (4)

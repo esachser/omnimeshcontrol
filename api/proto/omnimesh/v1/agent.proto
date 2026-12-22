@@ -106,6 +106,9 @@ message ScopeSnapshot {
   repeated AuthzPolicyInfo authz_policies = 4;
   repeated EndpointHealthInfo endpoint_health = 5;
   repeated NamespaceInfo namespaces = 6;
+  // Ids of the nodes that the agent must refuse: it closes all connections with them,
+  // in both directions, and opens and accepts no new ones. No policy can allow them.
+  repeated string blocked_nodes = 7;
 }
 
 message ScopeUpdate {
@@ -116,6 +119,9 @@ message ScopeUpdate {
   repeated EndpointHealthInfo endpoint_health = 5;
   repeated AuthzPolicyInfo authz_policies = 6;
   repeated NamespaceInfo namespaces = 7;
+  // Ids of nodes that were blocked or, with SCOPE_UPDATE_TYPE_REMOVE, unblocked.
+  // See ScopeSnapshot.blocked_nodes.
+  repeated string blocked_nodes = 8;
 }
 
 enum ScopeUpdateType {

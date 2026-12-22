@@ -80,6 +80,9 @@ func listAll(ctx context.Context, client omnimeshv1.ControlPlaneServiceClient, k
 		return nil
 	}
 
+	if kind == blockedNodeKind {
+		return printBlockedNodes(resp.Resources)
+	}
 	return printResourceTable(resp.Resources)
 }
 
@@ -134,6 +137,8 @@ func mapKind(input string) string {
 		return "TrafficPolicy"
 	case "ap", "authz", "authzpolicy", "authzpolicies", "authorizationpolicy", "authorizationpolicies", "authorization-policy", "authorization-policies":
 		return "AuthorizationPolicy"
+	case "blockednode", "blockednodes", "blocked-node", "blocked-nodes":
+		return blockedNodeKind
 	default:
 		return input
 	}

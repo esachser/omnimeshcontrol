@@ -907,8 +907,11 @@ type ScopeSnapshot struct {
 	AuthzPolicies   []*AuthzPolicyInfo     `protobuf:"bytes,4,rep,name=authz_policies,json=authzPolicies,proto3" json:"authz_policies,omitempty"`
 	EndpointHealth  []*EndpointHealthInfo  `protobuf:"bytes,5,rep,name=endpoint_health,json=endpointHealth,proto3" json:"endpoint_health,omitempty"`
 	Namespaces      []*NamespaceInfo       `protobuf:"bytes,6,rep,name=namespaces,proto3" json:"namespaces,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Ids of the nodes that the agent must refuse: it closes all connections with them,
+	// in both directions, and opens and accepts no new ones. No policy can allow them.
+	BlockedNodes  []string `protobuf:"bytes,7,rep,name=blocked_nodes,json=blockedNodes,proto3" json:"blocked_nodes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ScopeSnapshot) Reset() {
@@ -983,6 +986,13 @@ func (x *ScopeSnapshot) GetNamespaces() []*NamespaceInfo {
 	return nil
 }
 
+func (x *ScopeSnapshot) GetBlockedNodes() []string {
+	if x != nil {
+		return x.BlockedNodes
+	}
+	return nil
+}
+
 type ScopeUpdate struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Type            ScopeUpdateType        `protobuf:"varint,1,opt,name=type,proto3,enum=omnimesh.v1.ScopeUpdateType" json:"type,omitempty"`
@@ -992,8 +1002,11 @@ type ScopeUpdate struct {
 	EndpointHealth  []*EndpointHealthInfo  `protobuf:"bytes,5,rep,name=endpoint_health,json=endpointHealth,proto3" json:"endpoint_health,omitempty"`
 	AuthzPolicies   []*AuthzPolicyInfo     `protobuf:"bytes,6,rep,name=authz_policies,json=authzPolicies,proto3" json:"authz_policies,omitempty"`
 	Namespaces      []*NamespaceInfo       `protobuf:"bytes,7,rep,name=namespaces,proto3" json:"namespaces,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Ids of nodes that were blocked or, with SCOPE_UPDATE_TYPE_REMOVE, unblocked.
+	// See ScopeSnapshot.blocked_nodes.
+	BlockedNodes  []string `protobuf:"bytes,8,rep,name=blocked_nodes,json=blockedNodes,proto3" json:"blocked_nodes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ScopeUpdate) Reset() {
@@ -1071,6 +1084,13 @@ func (x *ScopeUpdate) GetAuthzPolicies() []*AuthzPolicyInfo {
 func (x *ScopeUpdate) GetNamespaces() []*NamespaceInfo {
 	if x != nil {
 		return x.Namespaces
+	}
+	return nil
+}
+
+func (x *ScopeUpdate) GetBlockedNodes() []string {
+	if x != nil {
+		return x.BlockedNodes
 	}
 	return nil
 }
@@ -2503,7 +2523,7 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\x0escope_snapshot\x18\x01 \x01(\v2\x1a.omnimesh.v1.ScopeSnapshotH\x00R\rscopeSnapshot\x12=\n" +
 	"\fscope_update\x18\x02 \x01(\v2\x18.omnimesh.v1.ScopeUpdateH\x00R\vscopeUpdate\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x04R\aversionB\t\n" +
-	"\apayload\"\x8b\x03\n" +
+	"\apayload\"\xb0\x03\n" +
 	"\rScopeSnapshot\x124\n" +
 	"\bservices\x18\x01 \x03(\v2\x18.omnimesh.v1.ServiceInfoR\bservices\x12.\n" +
 	"\x06routes\x18\x02 \x03(\v2\x16.omnimesh.v1.RouteInfoR\x06routes\x12I\n" +
@@ -2512,7 +2532,8 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\x0fendpoint_health\x18\x05 \x03(\v2\x1f.omnimesh.v1.EndpointHealthInfoR\x0eendpointHealth\x12:\n" +
 	"\n" +
 	"namespaces\x18\x06 \x03(\v2\x1a.omnimesh.v1.NamespaceInfoR\n" +
-	"namespaces\"\xbb\x03\n" +
+	"namespaces\x12#\n" +
+	"\rblocked_nodes\x18\a \x03(\tR\fblockedNodes\"\xe0\x03\n" +
 	"\vScopeUpdate\x120\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1c.omnimesh.v1.ScopeUpdateTypeR\x04type\x124\n" +
 	"\bservices\x18\x02 \x03(\v2\x18.omnimesh.v1.ServiceInfoR\bservices\x12.\n" +
@@ -2522,7 +2543,8 @@ const file_omnimesh_v1_agent_proto_rawDesc = "" +
 	"\x0eauthz_policies\x18\x06 \x03(\v2\x1c.omnimesh.v1.AuthzPolicyInfoR\rauthzPolicies\x12:\n" +
 	"\n" +
 	"namespaces\x18\a \x03(\v2\x1a.omnimesh.v1.NamespaceInfoR\n" +
-	"namespaces\"\xea\x01\n" +
+	"namespaces\x12#\n" +
+	"\rblocked_nodes\x18\b \x03(\tR\fblockedNodes\"\xea\x01\n" +
 	"\rNamespaceInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04cidr\x18\x02 \x01(\tR\x04cidr\x12\x18\n" +

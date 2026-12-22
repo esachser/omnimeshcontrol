@@ -4,6 +4,7 @@ package grpcadapter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	omnimeshv1 "github.com/esachser/omnimeshcontrol/api/gen/omnimesh/v1"
+	"github.com/esachser/omnimeshcontrol/internal/domain"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
 )
 
@@ -214,6 +216,40 @@ func (s *AgentServer) leaveNode(conn *agentConn) {
 	if slot.streams == 0 {
 		delete(s.nodes, conn.nodeID)
 	}
+}
+
+// errNodeBlocked tells an agent that its node is blocked. Agents take PermissionDenied as
+// a refusal: they delete their saved configuration, and do not start.
+var errNodeBlocked = status.Error(codes.PermissionDenied, "this node is blocked")
+
+// checkNotBlocked refuses conn if its node is blocked, or if that is not known.
+func (s *AgentServer) checkNotBlocked(ctx context.Context, conn *agentConn) error {
+	if s.blocks == nil {
+		return nil
+	}
+	blocked, err := s.blocks.Get(ctx, conn.nodeID)
+	switch {
+	case errors.Is(err, domain.ErrNodeNotBlocked):
+		return nil
+	case err != nil:
+		s.logger.Error("agent stream refused: cannot read whether the node is blocked", "nodeID", conn.nodeID, "error", err)
+		return status.Errorf(codes.Unavailable, "register node: %v", err)
+	}
+	s.logger.Warn("agent stream refused: the node is blocked", "nodeID", conn.nodeID, "addr", conn.addr, "reason", blocked.Reason)
+	return errNodeBlocked
+}
+
+// DisconnectBlockedNode ends the stream of a blocked node, if it has one here. It also
+// ends one that is still registering.
+func (s *AgentServer) DisconnectBlockedNode(nodeID string) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	slot := s.nodes[nodeID]
+	if slot == nil || slot.current == nil || slot.current.ctx.Err() != nil {
+		return
+	}
+	s.logger.Warn("agent stream ended: the node is blocked", "nodeID", nodeID, "addr", slot.current.addr)
+	slot.current.cancel(errNodeBlocked)
 }
 
 // setConnected records whether conn receives updates, and updates the gauge of

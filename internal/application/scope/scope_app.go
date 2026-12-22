@@ -187,6 +187,14 @@ func (s *AgentScopeAppService) GetAgentScope(ctx context.Context, nodeID string)
 		}
 	}
 
+	blockedNodes, err := s.resources.List(ctx, mapper.BlockedNodePrefix)
+	if err != nil {
+		return nil, fmt.Errorf("scope: list blocked nodes: %w", err)
+	}
+	for _, r := range blockedNodes {
+		scope.BlockedNodes = append(scope.BlockedNodes, r.Metadata.Name)
+	}
+
 	s.metrics.RecordHistogram(ctx, model.MetricCPScopeServicesPerAgent, float64(len(scope.Services)), nil)
 
 	s.logger.Info("agent scope computed",

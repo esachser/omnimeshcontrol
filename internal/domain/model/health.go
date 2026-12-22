@@ -62,6 +62,8 @@ type AgentScope struct {
 	EndpointHealth []EndpointHealth
 	// Namespaces are the namespaces and their subnets owned by omnimesh.
 	Namespaces []Namespace
+	// BlockedNodes are the ids of the nodes that every agent must refuse.
+	BlockedNodes []string
 }
 
 // ScopeUpdateType indicates what kind of scope change occurred.
@@ -92,4 +94,7 @@ type ScopeUpdate struct {
 	EndpointHealth []EndpointHealth
 	// Namespaces are the namespaces that changed (if applicable).
 	Namespaces []Namespace
+	// BlockedNodes are the ids of nodes that were blocked or, with ScopeUpdateRemove,
+	// unblocked (if applicable).
+	BlockedNodes []string
 }

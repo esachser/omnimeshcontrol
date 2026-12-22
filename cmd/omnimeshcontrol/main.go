@@ -270,10 +270,12 @@ func run(logger *slog.Logger) error {
 	})
 
 	// --- gRPC Servers Setup ---
-	controlServer := grpcadapter.NewControlPlaneServer(svcApp, nsApp, targetApp, policyApp, authzApp, logger)
+	nodeBlocks := node.NewNodeBlockAppService(resourceStore, stateStore, spireEnabled, logger)
+	controlServer := grpcadapter.NewControlPlaneServer(svcApp, nsApp, targetApp, policyApp, authzApp, nodeBlocks, logger)
 	controlServer.SetTelemetry(metricsRec, traceExp)
 	agentServer := grpcadapter.NewAgentServer(nodeApp, healthApp, scopeApp, routeApp, logger)
 	agentServer.SetTelemetry(metricsRec, traceExp)
+	agentServer.RefuseBlockedNodes(nodeBlocks)
 	if spireEnabled {
 		// SPIRE decides which machine gets which node SVID; this checks each agent
 		// presents the one of the node it registers as.
@@ -295,6 +297,8 @@ func run(logger *slog.Logger) error {
 	routeDistributor.SetScopeDistributor(agentServer)
 
 	go agentServer.WatchConfigStatus(ctx)
+
+	go node.NewNodeBlockUpdateService(resourceStore, agentServer, agentServer, logger.WithGroup("node_blocks")).Run(ctx)
 
 	namespaceUpdates := namespace.NewNamespaceUpdateService(resourceStore, agentServer, logger.WithGroup("namespace_updates"))
 	go func() {

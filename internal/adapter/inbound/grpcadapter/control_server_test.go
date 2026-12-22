@@ -13,6 +13,7 @@ import (
 	"github.com/esachser/omnimeshcontrol/internal/application/apptest"
 	"github.com/esachser/omnimeshcontrol/internal/application/authz"
 	"github.com/esachser/omnimeshcontrol/internal/application/namespace"
+	"github.com/esachser/omnimeshcontrol/internal/application/node"
 	"github.com/esachser/omnimeshcontrol/internal/application/service"
 	"github.com/esachser/omnimeshcontrol/internal/codec"
 	"github.com/esachser/omnimeshcontrol/internal/domain/model"
@@ -46,7 +47,7 @@ func newTestControlPlaneServer(t *testing.T) (*ControlPlaneServer, *apptest.Mock
 	})
 	authzApp := authz.NewAuthzAppService(resources, depStore, domainservice.NewAuthzEvaluator(), nil)
 
-	return NewControlPlaneServer(svcApp, nsApp, nil, nil, authzApp, nil), identity
+	return NewControlPlaneServer(svcApp, nsApp, nil, nil, authzApp, node.NewNodeBlockAppService(resources, state, true, nil), nil), identity
 }
 
 func TestControlPlaneServer_ApplyAndGetService_WithSelectorSets(t *testing.T) {

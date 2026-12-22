@@ -252,3 +252,23 @@ func TestAgentScopeAppService_GetAgentScope_LeavesOutDrainingNodes(t *testing.T)
 		t.Errorf("routes = %+v, want only the one of node-active", scope.Routes)
 	}
 }
+
+func TestAgentScopeAppService_GetAgentScope_BlockedNodes(t *testing.T) {
+	ctx := context.Background()
+	resources := apptest.NewMockResourceStore()
+	depStore := apptest.NewMockDependencyStore()
+	blocked := mapper.BlockedNodeToResource(&model.BlockedNode{NodeID: "node-7"})
+	if _, err := resources.Put(ctx, mapper.BlockedNodePrefix+"node-7", blocked); err != nil {
+		t.Fatal(err)
+	}
+	app := NewAgentScopeAppService(resources, apptest.NewMockStateStore(), apptest.NewMockTrafficPolicyStore(), apptest.NewMockEndpointHealthStore(),
+		depStore, apptest.NewMockRouteDistributor(), nil, authz.NewAuthzAppService(resources, depStore, nil, nil), nil, nil)
+
+	scope, err := app.GetAgentScope(ctx, "node-a")
+	if err != nil {
+		t.Fatalf("GetAgentScope() error = %v", err)
+	}
+	if len(scope.BlockedNodes) != 1 || scope.BlockedNodes[0] != "node-7" {
+		t.Errorf("blocked nodes = %q, want node-7", scope.BlockedNodes)
+	}
+}

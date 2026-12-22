@@ -204,8 +204,10 @@ func (x *ApplyResourceRequest) GetResource() *Resource {
 }
 
 type ApplyResourceResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Resource      *Resource              `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Resource *Resource              `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	// What the change may not achieve, in words for the operator. The change is stored.
+	Warnings      []string `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -243,6 +245,13 @@ func (*ApplyResourceResponse) Descriptor() ([]byte, []int) {
 func (x *ApplyResourceResponse) GetResource() *Resource {
 	if x != nil {
 		return x.Resource
+	}
+	return nil
+}
+
+func (x *ApplyResourceResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -579,9 +588,10 @@ const file_omnimesh_v1_control_proto_rawDesc = "" +
 	"\bmetadata\x18\x03 \x01(\v2\x1d.omnimesh.v1.ResourceMetadataR\bmetadata\x12\x12\n" +
 	"\x04spec\x18\x04 \x01(\fR\x04spec\"I\n" +
 	"\x14ApplyResourceRequest\x121\n" +
-	"\bresource\x18\x01 \x01(\v2\x15.omnimesh.v1.ResourceR\bresource\"J\n" +
+	"\bresource\x18\x01 \x01(\v2\x15.omnimesh.v1.ResourceR\bresource\"f\n" +
 	"\x15ApplyResourceResponse\x121\n" +
-	"\bresource\x18\x01 \x01(\v2\x15.omnimesh.v1.ResourceR\bresource\"Z\n" +
+	"\bresource\x18\x01 \x01(\v2\x15.omnimesh.v1.ResourceR\bresource\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"Z\n" +
 	"\x12GetResourceRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1c\n" +
 	"\tnamespace\x18\x02 \x01(\tR\tnamespace\x12\x12\n" +

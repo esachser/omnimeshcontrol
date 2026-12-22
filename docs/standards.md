@@ -25,6 +25,7 @@ When you add a mechanism, look for a standard and for another project that uses 
 
 | Part | Why |
 |---|---|
+| Blocked nodes (`omnimeshctl node block`) | We found no standard to refuse a machine at once in all places. SPIRE can ban an agent, but certificates that were already issued stay valid. Teleport solves it the same way, with [locks](https://goteleport.com/docs/identity-governance/locking/) |
 | Messages of the agent stream | They carry Omnimesh policies and node interception settings. xDS, which Envoy uses, is made for configuring Envoy |
 | Path of the identities: `/omnimesh/node/<node id>`, `/ns/<namespace>/sa/<service>` | SPIFFE leaves the path to each system. The second one has the form that Istio uses |
 | Audience `omnimesh:announce:<node SPIFFE ID>` | JWT-SVID leaves the value of the audience to each system |

@@ -553,7 +553,18 @@ Removes resources by kind and name:
 .\bin\omnimeshctl delete namespace staging --force
 ```
 
-#### 4. Version (`version`)
+#### 4. Block Nodes (`node`)
+Makes the mesh refuse a node, for example after somebody took it over:
+
+```powershell
+.\bin\omnimeshctl node block node-7 --reason "stolen laptop"
+.\bin\omnimeshctl get blockednodes
+.\bin\omnimeshctl node unblock node-7
+```
+
+See [RFC-0007](rfcs/rfc-0007-node-identity-and-enrollment.md) for all steps after a node was taken over.
+
+#### 5. Version (`version`)
 Prints client version information:
 
 ```powershell

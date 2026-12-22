@@ -92,5 +92,6 @@ func runApply(filename string) error {
 	}
 
 	fmt.Printf("%s/%s applied\n", resp.Resource.Kind, resp.Resource.Metadata.Name)
+	printWarnings(resp.Warnings)
 	return nil
 }

@@ -600,6 +600,9 @@ Detailed architectural designs and design decisions are documented under the `rf
 - [RFC-0004: Authorization Policies — SPIFFE Identity-Based Access Control](rfcs/rfc-0004-authorization.md)
 - [RFC-0005: Observability — OpenTelemetry Metrics, Traces & Logs](rfcs/rfc-0005-observability.md)
 - [RFC-0006: Multi-Network Routing and Locality](rfcs/rfc-0006-multi-network-routing.md)
+- [RFC-0007: Node Identity and Enrollment](rfcs/rfc-0007-node-identity-and-enrollment.md)
+
+The published standards that Omnimesh follows (IETF RFCs, SPIFFE and others) are listed in [docs/standards.md](docs/standards.md).
 
 ---
 

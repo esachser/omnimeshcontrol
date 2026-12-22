@@ -27,7 +27,8 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 | 9 | If the driver is absent, startup logs success and the error only appears later in the log. | `orchestrator.go`, WFP `Run` | Services look protected but are not. Fixed in E04-7: startup waits for capture, and `/readyz` reports it |
 | 10 | The source node is read from `x-omnimesh-source-node`, which the caller writes and the receiver cannot verify. | `hbone/server.go`, `authz/engine.go` | Any instance of a service can pass a rule that selects source instances by label, by naming another node, an unknown node or none. Labels of another service cannot be borrowed. Found by the E04-8 tests and documented in the specs |
 | 11 | When a process matches the SPIRE selectors of two services, the agent uses the first certificate SPIRE returns. | `spiffe/delegated_provider.go` | A process could call with another service's identity, and a valid tunnel could be refused. Found on 2026-12-21 by testing E04-3 against a real SPIRE agent. Fixed: the agent answers as the service asked for, refuses calls from such a process, and logs a warning |
-| 12 | The receiving agent checks the caller's certificate only in the TLS handshake. | `hbone/server.go` | A connection that stays open is usable after the certificate expired, also for new tunnels, so banning a node in SPIRE does not end its open connections. Found on 2026-12-21 and reproduced in a test |
+| 12 | The receiving agent checks the caller's certificate only in the TLS handshake. | `hbone/server.go` | A connection that stays open is usable after the certificate expired, also for new tunnels, so banning a node in SPIRE does not end its open connections. Found on 2026-12-21 and reproduced in a test. The control plane's agent stream had the same gap. Fixed in E04-11 |
+| 13 | The calling agent checks the certificate of the destination service only in the TLS handshake. | `hbone/tls_clients.go` | A banned node that receives connections keeps the ones that are already open, and new tunnels on them, after its certificates expired. Found on 2026-12-21 by reading the code |
 
 ## Proposal
 
@@ -50,8 +51,9 @@ All from reading the code. Findings 1, 2, 5, 6, 7, 8 and 9 were reproduced, in t
 - [x] E04-8 Negative tests: wrong identity, expired certificate, foreign trust domain, forged headers. They found finding 10
 - [x] E04-9 Make dry run a flag on any `ALLOW` or `DENY` policy instead of a third action, so both new deny rules and new allow rules can be tested before they are enforced. The agent evaluates a shadow decision with the flagged policies and logs where it differs from the real one. A flagged policy never changes traffic or the dependency graph. The `DRY_RUN` action stays accepted and means a flagged `DENY`. Touches the API, the control plane, `omnimeshctl` and the agent
 - [ ] E04-10 Verify the source node of a tunnel (10), so source label rules hold between instances of one service; needs a node identity from [E06](E06-agent-identity-and-stream.md)
-- [ ] E04-11 End the use of a connection when the caller's certificate expires (12), without cutting the long connections of healthy callers that renewed theirs
+- [x] E04-11 End the use of a connection when the caller's certificate expires (12), without cutting the long connections of healthy callers that renewed theirs. The control plane ends an agent's stream in the same way, and the agent connects again
 - [ ] E04-12 Block a node: `omnimeshctl node block <node id>` makes the control plane tell all other agents to refuse the node at once, in both directions, and refuse its registration. The blocked node cannot prevent that. It is always an explicit decision of an operator: refusing every node that looks down would cut healthy nodes during an outage. Needs E04-10, because a receiving agent must know for certain which node calls
+- [ ] E04-13 End the use of a connection when the certificate of the destination service expires (13). A successful renewal (E04-11) already proves that the destination has a valid one
 
 ## Done when
 

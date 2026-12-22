@@ -10,7 +10,7 @@ This is one of the strongest areas: OpenTelemetry metrics and traces in both com
 
 ## What is missing or could be better
 
-- The data plane writes plain text with the standard `log` package (about 100 calls), including lines per connection, with no levels or fields. The control plane already uses structured logs. *[read]*
+- The data plane writes plain text with the standard `log` package (about 170 calls in 30 files), including lines per connection, with no levels or fields. The control plane already uses structured logs. *[read]*
 - No ready dashboards, alerts or runbooks.
 - No command answers "why can't A talk to B?", which is the question operators will ask most.
 - The driver reports nothing to the agent.
@@ -32,7 +32,7 @@ The authorization logic exists twice, in the control plane evaluator and in the 
 
 ## Tasks
 
-- [ ] E16-1 Structured logs in the data plane, and a sampled access log
+- [ ] E16-1 Structured logs in the data plane, and a sampled access log. Replace the standard `log` package in `omnimeshdp` with `log/slog` and write JSON, as the control plane does: a level for each message, fields instead of formatted text (node, service, identity, error), and the logger passed to constructors, not a global one. Requested by Eduardo on 2026-12-22
 - [ ] E16-2 Windows Event Log and journald output
 - [ ] E16-3 Health and readiness endpoints in the agent
 - [ ] E16-4 `status` and `doctor`, including whether each agent applied its configuration (known since E06-4)

@@ -25,7 +25,27 @@ The hexagonal design helps: storage is behind ports (`ResourceStore`, `StateStor
 
 ## DNS is the hidden part
 
-CoreDNS reads names straight from etcd. Without etcd, names need another path. Recommendation: the **agent answers mesh DNS locally**, from the configuration it already has. That works for both storages, removes a component, and keeps names working when the control plane is down. The alternative is a small CoreDNS plugin that asks the control plane.
+CoreDNS reads names straight from etcd. Without etcd, names need another path.
+
+**Direction (Eduardo, 2026-12-22): the control plane answers mesh DNS itself**, with an existing DNS library. Consul does the same: its servers have a [DNS interface](https://developer.hashicorp.com/consul/docs/services/discovery/dns-forwarding), and the company's DNS servers forward only the `.consul` names to it.
+
+- One implementation works for both storages, and there is nothing extra to install. CoreDNS and the SkyDNS keys are no longer needed, with etcd either.
+- It answers only the mesh zone (`OMNIMESH_DNS_ZONE`). The company's DNS servers forward that zone to it. It does not resolve other names.
+- Names stop resolving when no control plane instance is up. The control plane must be highly available anyway (E07), so every instance answers, not only the leader.
+- Library: [miekg/dns](https://codeberg.org/miekg/dns), which CoreDNS is built on. New work goes into version 2, so start with that one if it is stable enough by then.
+
+To settle in the design:
+
+- **DNS as its own process**: an optional way to run the same DNS server apart from the control plane. Eduardo suggested it. Open: where that process gets the names from, and if it keeps answering while the control plane is down.
+
+Possible later: the **agent answers mesh DNS locally**, from the configuration it already has, as Istio does with its [DNS proxy](https://istio.io/latest/docs/ops/configuration/traffic-management/dns-proxy/). Names then also resolve on the nodes while the whole control plane is down.
+
+Alternatives, not chosen:
+
+| Alternative | Why not |
+| --- | --- |
+| CoreDNS plugin that asks the control plane | CoreDNS stays as a component to run. External plugins are compiled in, so we would ship our own CoreDNS build |
+| CoreDNS plugin that reads PostgreSQL | Needs our own CoreDNS build too, and access to the database. Our tables become a contract with the plugin, and etcd needs another path. The existing plugin [pdsql](https://coredns.io/explugins/pdsql/) expects the tables of PowerDNS. In its favour: names resolve while the control plane is down |
 
 ## Proposal
 
@@ -45,7 +65,7 @@ Support both in 1.0. Recommended default: PostgreSQL for new installations outsi
 - [ ] E09-5 Resource, state, policy, health and dependency stores
 - [ ] E09-6 Sessions, cleaner and leader election
 - [ ] E09-7 Change feed, tested with concurrent writers and broken connections
-- [ ] E09-8 DNS without etcd
+- [ ] E09-8 DNS without etcd: the control plane answers the mesh zone itself, see above. Start with an RFC that also settles whether DNS can run as its own process
 - [ ] E09-9 TLS, least-privilege roles and password rotation
 - [ ] E09-10 Export and import between storages
 - [ ] E09-11 Load and failover tests (change of primary, connection pooler)

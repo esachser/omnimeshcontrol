@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -79,8 +80,16 @@ func TestNodeBlockAppService_WarnsWithoutSPIRE(t *testing.T) {
 // watchedStore is a store whose change events the test sends.
 type watchedStore struct {
 	*apptest.MockResourceStore
-	events  chan outbound.ResourceEvent
+	events chan outbound.ResourceEvent
+
+	mu      sync.Mutex
 	listErr error
+}
+
+func (s *watchedStore) failWith(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.listErr = err
 }
 
 func (s *watchedStore) Watch(context.Context, string) (<-chan outbound.ResourceEvent, error) {
@@ -89,17 +98,38 @@ func (s *watchedStore) Watch(context.Context, string) (<-chan outbound.ResourceE
 }
 
 func (s *watchedStore) List(ctx context.Context, prefix string) ([]*model.Resource, error) {
-	if s.listErr != nil {
-		return nil, s.listErr
+	s.mu.Lock()
+	err := s.listErr
+	s.mu.Unlock()
+	if err != nil {
+		return nil, err
 	}
 	return s.MockResourceStore.List(ctx, prefix)
 }
 
 // recordedAgents records what NodeBlockUpdateService does to the agents.
-type recordedAgents struct{ log []string }
+type recordedAgents struct {
+	mu  sync.Mutex
+	log []string
+}
+
+func (a *recordedAgents) record(entry string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.log = append(a.log, entry)
+}
+
+// take returns what was recorded since the last call.
+func (a *recordedAgents) take() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	log := a.log
+	a.log = nil
+	return log
+}
 
 func (a *recordedAgents) DisconnectBlockedNode(nodeID string) {
-	a.log = append(a.log, "disconnect "+nodeID)
+	a.record("disconnect " + nodeID)
 }
 
 func (a *recordedAgents) PushUpdate(context.Context, string, model.ScopeUpdate) error { return nil }
@@ -109,7 +139,7 @@ func (a *recordedAgents) BroadcastUpdate(_ context.Context, update model.ScopeUp
 	if update.Type == model.ScopeUpdateRemove {
 		word = "unblock "
 	}
-	a.log = append(a.log, word+strings.Join(update.BlockedNodes, ","))
+	a.record(word + strings.Join(update.BlockedNodes, ","))
 	return nil
 }
 
@@ -143,10 +173,9 @@ func TestNodeBlockUpdateService(t *testing.T) {
 		want := func(step string, log ...string) {
 			t.Helper()
 			synctest.Wait()
-			if !slices.Equal(agents.log, log) {
-				t.Errorf("%s: %q, want %q", step, agents.log, log)
+			if got := agents.take(); !slices.Equal(got, log) {
+				t.Errorf("%s: %q, want %q", step, got, log)
 			}
-			agents.log = nil
 		}
 
 		want("start")
@@ -164,11 +193,11 @@ func TestNodeBlockUpdateService(t *testing.T) {
 		time.Sleep(31 * time.Second)
 		want("block, half a minute later", "disconnect node-7", "block node-7")
 
-		store.listErr = errors.New("etcd does not answer")
+		store.failWith(errors.New("etcd does not answer"))
 		unblock()
 		store.events <- outbound.ResourceEvent{} // the watch is back
 		want("unblock while the store fails")
-		store.listErr = nil
+		store.failWith(nil)
 		time.Sleep(31 * time.Second)
 		want("unblock, half a minute later", "unblock node-7")
 

@@ -13,7 +13,8 @@ import (
 )
 
 // provenServices returns the services of announced that nodeID may serve: those with
-// a valid JWT-SVID of the service (RFC-0007). The others are logged and counted, and
+// a valid SPIFFE JWT-SVID of the service, with this node as audience (JWT-SVID section 3.2,
+// and our rfcs/rfc-0007). The others are logged and counted, and
 // do not affect the rest. Without node identities (SPIRE disabled), all are returned.
 func (s *AgentServer) provenServices(ctx context.Context, nodeID string, announced []*omnimeshv1.NodeServiceInfo) []*omnimeshv1.NodeServiceInfo {
 	if s.nodeIdentity == nil {

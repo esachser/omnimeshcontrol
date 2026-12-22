@@ -136,11 +136,13 @@ A command that makes all other agents refuse a node at once is planned as E04-12
 TLS verifies a certificate only when the connection opens, so both sides watch the time (E04-11, E04-13):
 
 - **Agent to control plane.** The control plane ends the stream when the node's certificate expires, with the status `Unavailable`. The agent connects again with its new certificate.
-- **Agent to agent.** Each agent closes the connection when the certificate of the other side expires. A calling agent whose connection has open tunnels renews it before that, so that long connections of healthy services are not cut: it opens another connection, where both sides show their present certificates, and sends a secret over it that is derived from the TLS keys of the old one. The new handshake proves both identities, and the secret proves that the old connection is between the same two. A banned node gets no new certificate, so it cannot renew.
+- **Agent to agent.** Each agent closes the connection when the certificate of the other side expires. New tunnels use a new connection in the last quarter of a certificate's life. A connection that is open longer than its certificates is cut, also between healthy services, and the application connects again. `spire.disconnect_expired_cert: false` in the agent's configuration turns this off, but then a banned node keeps its open connections.
+
+An earlier version renewed open connections with a protocol of our own, so that healthy ones were not cut. It was removed on 2026-12-22, because we found no standard or other mesh that does this, and it was much code for others to learn. HTTP/2 forbids to authenticate again on an open connection (RFC 9113 section 9.2.3).
 
 ### Which node opens a tunnel
 
-The TLS handshake between two agents shows the identities of the two services, not of the nodes. So the calling agent also proves its node (E04-10). With every tunnel and every connection renewal it sends a JWT that it signs with the private key of its own node SVID:
+The TLS handshake between two agents shows the identities of the two services, not of the nodes. So the calling agent also proves its node (E04-10). With every tunnel it sends a JWT that it signs with the private key of its own node SVID, in the header `Proxy-Authorization: Bearer <token>` (RFC 9110 section 11.7.2):
 
 | Part | Value |
 |---|---|
@@ -149,7 +151,7 @@ The TLS handshake between two agents shows the identities of the two services, n
 | `aud` | The destination node, so a proof cannot be used against another node |
 | `exp` | One minute after signing. The clocks of two nodes may differ by one more minute |
 
-The receiving agent accepts it only if SPIRE issued the certificate, the certificate is still valid and it is the identity of the named node. Otherwise it refuses the tunnel. Policies, logs, metrics and the headers for the service use only this verified node.
+The receiving agent accepts it only if SPIRE issued the certificate, the certificate is still valid and it is the identity of the named node. Otherwise it refuses the tunnel with status 407. Policies, logs, metrics and the headers for the service use only this verified node.
 
 - There is no transition mode: upgraded agents refuse agents that send no proof, so all agents must be upgraded together. The control plane does not change.
 - The template of the node identity must be the same on every agent.
@@ -180,5 +182,6 @@ At startup the agent compares its own SVID with the identity of its configured n
 
 - RFC-0001: Initial design (SPIFFE identities and mTLS)
 - RFC-0004: Authorization (service identities)
-- Roadmap: E06-1, E06-2, E04-3, E04-10, E12-5
+- Roadmap: E06-1, E06-2, E04-3, E04-10, E04-11, E04-13, E12-5
+- Published standards: [docs/standards.md](../docs/standards.md)
 - SPIRE Controller Manager, `ClusterSPIFFEID`: https://github.com/spiffe/spire-controller-manager

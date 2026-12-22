@@ -16,7 +16,7 @@ Good base: SPIFFE identities, short-lived certificates, default deny, and a driv
 | --- | --- | --- |
 | Someone on the network changes policy | **Possible**, the admin API is open | E05 |
 | A compromised node announces another service | **Possible** | E06 |
-| A compromised node keeps calling services after it cut the control plane | **Possible** until its certificates expire, and on open connections until they close. Steps in [RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md) | E04-12 |
+| A compromised node keeps calling services after it cut the control plane | Prevented once an operator blocks the node with `omnimeshctl node block`: connected agents refuse it and close its connections at once. **Possible** until then, and towards agents that have no connection to the control plane. Steps in [RFC-0007](../../../rfcs/rfc-0007-node-identity-and-enrollment.md) | E04-12 (done) |
 | A process uses another process's identity | Possible in edge cases | E04, E11 |
 | A workload poses as the destination | Possible inside the trust domain | E04 |
 | Traffic leaves unencrypted after a failure | Possible; several paths fail open | E02, E04 |

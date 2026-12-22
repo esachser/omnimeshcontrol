@@ -123,7 +123,7 @@ The control plane keeps no list of the services each node may announce. A grant 
 
 Somebody with administrator rights on a node can use the identities SPIRE gives to that node: the node's own and those of the services that run on it. They can do that without the Omnimesh agent, and also after they cut the node's connection to the control plane. They cannot use identities of other services, and other nodes keep applying their own policies. What ends their access is ending the identities:
 
-1. Block the node: `omnimeshctl node block <node id> --reason "..."`, see below. With the second part of E04-12 (block a node), this takes effect at once, before its certificates expire.
+1. Block the node: `omnimeshctl node block <node id> --reason "..."`, see below. This takes effect at once, before its certificates expire.
 2. Find the SPIFFE ID of the node's SPIRE agent with `spire-server agent list`, and ban it with `spire-server agent ban -spiffeID <id>`. A ban lasts until the agent is deleted in SPIRE. Do not use `agent evict`, because an evicted agent can attest again.
 3. If the node had its own SPIRE entry (Windows and Linux servers), delete it.
 4. The certificates the node already has stay valid until they expire. So keep their lifetime short: set `default_x509_svid_ttl` in the SPIRE server explicitly, for example to `1h`. The sample configuration that ships with SPIRE 1.15.5 uses `48h`.
@@ -148,8 +148,8 @@ sequenceDiagram
     C-->>N: PermissionDenied
 ```
 
-- **Control plane** (done): it ends the node's stream and refuses its registration. When it cannot read whether a node is blocked, it does not accept it (`Unavailable`), and the agent tries again. Each instance also reads the list every 30 seconds, in case it missed a change.
-- **Other agents** (second part of E04-12, not done yet): they get the list in their full configuration and in updates. They close all connections with the node, in both directions, and refuse new ones. No policy and no dry run can allow a blocked node. **Until this part is done, agents ignore the list**, so also block the node in the network.
+- **Control plane**: it ends the node's stream and refuses its registration. When it cannot read whether a node is blocked, it does not accept it (`Unavailable`), and the agent tries again. Each instance also reads the list every 30 seconds, in case it missed a change.
+- **Other agents**: they get the list in their full configuration and in updates. They close all connections with the node, in both directions, and refuse new ones. No policy and no dry run can allow a blocked node. The list is part of the saved configuration, so it also counts when an agent restarts while the control plane is down.
 
 What a block does not do:
 
@@ -165,7 +165,7 @@ TLS verifies a certificate only when the connection opens, so Omnimesh also look
 - **Agent to control plane.** The control plane ends the stream when the node's certificate expires, with the status `Unavailable`. The agent connects again with its new certificate.
 - **Agent to agent.** Open tunnels stay, also after a certificate expires. A new tunnel needs a connection whose certificates are valid. New tunnels use a new connection in the last quarter of a certificate's life.
 
-Istio and Linkerd also keep open connections when a certificate expires. They close them when a policy no longer allows the caller, and Omnimesh does that too (first part of E04-12). A node that is only banned in SPIRE keeps its open connections. `spire.disconnect_expired_cert: true` in the agent's configuration closes them when a certificate expires, but this also cuts long connections of healthy services, and the application must connect again.
+Istio and Linkerd also keep open connections when a certificate expires. They close them when a policy no longer allows the caller, and Omnimesh does that too (E04-12). A node that is only banned in SPIRE keeps its open connections. `spire.disconnect_expired_cert: true` in the agent's configuration closes them when a certificate expires, but this also cuts long connections of healthy services, and the application must connect again.
 
 An earlier version closed connections at the end of a certificate and renewed those of healthy services with a protocol of our own. It was removed on 2026-12-22, because we found no standard or other mesh that does this, and it was much code for others to learn. HTTP/2 forbids to authenticate again on an open connection (RFC 9113 section 9.2.3).
 

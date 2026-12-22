@@ -40,6 +40,8 @@ var (
 	// ErrNodeIdentityMismatch indicates an agent whose SPIFFE ID does not name the
 	// node it registers as.
 	ErrNodeIdentityMismatch = errors.New("node identity does not match node id")
+	// ErrNodeNotBlocked indicates that the node is not blocked.
+	ErrNodeNotBlocked = errors.New("node is not blocked")
 	// ErrServiceNotProven indicates a node that announced a service without a valid
 	// JWT-SVID of that service.
 	ErrServiceNotProven = errors.New("service announced without a valid proof of its identity")

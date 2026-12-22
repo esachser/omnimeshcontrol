@@ -32,6 +32,7 @@ func rootCmd() *cobra.Command {
 	root.AddCommand(applyCmd())
 	root.AddCommand(getCmd())
 	root.AddCommand(deleteCmd())
+	root.AddCommand(nodeCmd())
 	root.AddCommand(versionCmd())
 
 	return root

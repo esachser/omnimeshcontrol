@@ -36,6 +36,8 @@ type AgentServer struct {
 	nodeIdentity *model.NodeIdentity
 	// serviceProofs checks the services agents announce. It is used with nodeIdentity.
 	serviceProofs outbound.ServiceProofVerifier
+	// blocks, when set, names the nodes that may not register.
+	blocks inbound.NodeBlocker
 
 	mu    sync.RWMutex
 	nodes map[string]*nodeSlot // by node ID
@@ -72,6 +74,12 @@ func NewAgentServer(
 func (s *AgentServer) RequireNodeIdentity(ids model.NodeIdentity, proofs outbound.ServiceProofVerifier) {
 	s.nodeIdentity = &ids
 	s.serviceProofs = proofs
+}
+
+// RefuseBlockedNodes makes the server refuse the registration of blocked nodes. Call it
+// before serving.
+func (s *AgentServer) RefuseBlockedNodes(blocks inbound.NodeBlocker) {
+	s.blocks = blocks
 }
 
 // peerCertificate returns the leaf certificate the peer presented over mTLS, or nil.
@@ -161,6 +169,10 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 		return err
 	}
 	defer s.releaseNode(conn)
+	// A block stored after this check ends the stream, because the node is claimed.
+	if err := s.checkNotBlocked(ctx, conn); err != nil {
+		return err
+	}
 
 	regCtx, regSpan := s.tracer.StartSpan(ctx, "AgentService.Register", map[string]string{
 		"omnimesh.node":     nodeID,
@@ -409,6 +421,8 @@ func scopeToProto(scope *model.AgentScope) *omnimeshv1.ScopeSnapshot {
 		snapshot.Namespaces = append(snapshot.Namespaces, namespaceToAgentProto(ns))
 	}
 
+	snapshot.BlockedNodes = scope.BlockedNodes
+
 	return snapshot
 }
 
@@ -466,6 +480,8 @@ func scopeUpdateToProto(update model.ScopeUpdate) *omnimeshv1.ScopeUpdate {
 	for _, ns := range update.Namespaces {
 		protoUpdate.Namespaces = append(protoUpdate.Namespaces, namespaceToAgentProto(ns))
 	}
+
+	protoUpdate.BlockedNodes = update.BlockedNodes
 
 	return protoUpdate
 }
@@ -761,4 +777,7 @@ func scopeUpdateTypeString(t model.ScopeUpdateType) string {
 }
 
 // Compile-time interface checks.
-var _ outbound.ScopeDistributor = (*AgentServer)(nil)
+var (
+	_ outbound.ScopeDistributor = (*AgentServer)(nil)
+	_ outbound.NodeDisconnector = (*AgentServer)(nil)
+)

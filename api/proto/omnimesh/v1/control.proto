@@ -37,6 +37,8 @@ message ApplyResourceRequest {
 
 message ApplyResourceResponse {
   Resource resource = 1;
+  // What the change may not achieve, in words for the operator. The change is stored.
+  repeated string warnings = 2;
 }
 
 message GetResourceRequest {

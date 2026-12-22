@@ -32,6 +32,7 @@ type ControlPlaneServer struct {
 	targets    inbound.TargetManager
 	policies   inbound.TrafficPolicyManager
 	authz      inbound.AuthorizationPolicyManager
+	blocks     inbound.NodeBlocker
 	logger     *slog.Logger
 	metrics    outbound.MetricsRecorder
 	tracer     outbound.TraceExporter
@@ -44,6 +45,7 @@ func NewControlPlaneServer(
 	targets inbound.TargetManager,
 	policies inbound.TrafficPolicyManager,
 	authz inbound.AuthorizationPolicyManager,
+	blocks inbound.NodeBlocker,
 	logger *slog.Logger,
 ) *ControlPlaneServer {
 	if logger == nil {
@@ -55,6 +57,7 @@ func NewControlPlaneServer(
 		targets:    targets,
 		policies:   policies,
 		authz:      authz,
+		blocks:     blocks,
 		logger:     logger,
 		metrics:    telemetry.NoopMetricsRecorder{},
 		tracer:     telemetry.NoopTraceExporter{},
@@ -110,6 +113,8 @@ func (s *ControlPlaneServer) ApplyResource(ctx context.Context, req *omnimeshv1.
 		resp, err = s.applyTrafficPolicy(ctx, r)
 	case "AuthorizationPolicy":
 		resp, err = s.applyAuthorizationPolicy(ctx, r)
+	case "BlockedNode":
+		resp, err = s.applyBlockedNode(ctx, r)
 	default:
 		s.metrics.IncrCounter(ctx, model.MetricCPResourcesValidationErrors, map[string]string{
 			"kind":       r.Kind,
@@ -177,6 +182,48 @@ func (s *ControlPlaneServer) applyService(ctx context.Context, r *omnimeshv1.Res
 	return &omnimeshv1.ApplyResourceResponse{
 		Resource: serviceToProto(svc),
 	}, nil
+}
+
+func (s *ControlPlaneServer) applyBlockedNode(ctx context.Context, r *omnimeshv1.Resource) (*omnimeshv1.ApplyResourceResponse, error) {
+	node, err := mapper.ResourceToBlockedNode(&model.Resource{
+		Kind:     r.Kind,
+		Metadata: model.ResourceMetadata{Name: r.GetMetadata().GetName()},
+		Spec:     r.Spec,
+	})
+	if err != nil {
+		s.recordValidationError(ctx, r.Kind, "structural")
+		return nil, status.Errorf(codes.InvalidArgument, "invalid spec: %v", err)
+	}
+	warnings, err := s.blocks.Block(ctx, node)
+	if err != nil {
+		if errors.Is(err, domain.ErrInvalidNodeID) {
+			s.recordValidationError(ctx, r.Kind, "semantic")
+		}
+		return nil, blockedNodeError(err)
+	}
+	return &omnimeshv1.ApplyResourceResponse{Resource: blockedNodeToProto(node), Warnings: warnings}, nil
+}
+
+// blockedNodeError maps an error of NodeBlocker to a gRPC status.
+func blockedNodeError(err error) error {
+	switch {
+	case errors.Is(err, domain.ErrInvalidNodeID):
+		return status.Errorf(codes.InvalidArgument, "%v", err)
+	case errors.Is(err, domain.ErrNodeNotBlocked):
+		return status.Errorf(codes.NotFound, "%v", err)
+	default:
+		return status.Errorf(codes.Internal, "%v", err)
+	}
+}
+
+func blockedNodeToProto(node *model.BlockedNode) *omnimeshv1.Resource {
+	r := mapper.BlockedNodeToResource(node)
+	return &omnimeshv1.Resource{
+		ApiVersion: r.APIVersion,
+		Kind:       r.Kind,
+		Metadata:   &omnimeshv1.ResourceMetadata{Name: r.Metadata.Name},
+		Spec:       r.Spec,
+	}
 }
 
 func (s *ControlPlaneServer) applyNamespace(ctx context.Context, r *omnimeshv1.Resource) (*omnimeshv1.ApplyResourceResponse, error) {
@@ -400,6 +447,13 @@ func (s *ControlPlaneServer) getResource(ctx context.Context, req *omnimeshv1.Ge
 		}
 		return &omnimeshv1.GetResourceResponse{Resource: authzPolicyToProto(policy)}, nil
 
+	case "BlockedNode":
+		node, err := s.blocks.Get(ctx, req.Name)
+		if err != nil {
+			return nil, blockedNodeError(err)
+		}
+		return &omnimeshv1.GetResourceResponse{Resource: blockedNodeToProto(node)}, nil
+
 	default:
 		return nil, status.Errorf(codes.InvalidArgument, "unsupported kind: %s", req.Kind)
 	}
@@ -477,6 +531,17 @@ func (s *ControlPlaneServer) listResources(ctx context.Context, req *omnimeshv1.
 		}
 		return &omnimeshv1.ListResourcesResponse{Resources: protos}, nil
 
+	case "BlockedNode":
+		nodes, err := s.blocks.List(ctx)
+		if err != nil {
+			return nil, blockedNodeError(err)
+		}
+		var protos []*omnimeshv1.Resource
+		for _, node := range nodes {
+			protos = append(protos, blockedNodeToProto(node))
+		}
+		return &omnimeshv1.ListResourcesResponse{Resources: protos}, nil
+
 	default:
 		return nil, status.Errorf(codes.InvalidArgument, "unsupported kind: %s", req.Kind)
 	}
@@ -534,6 +599,12 @@ func (s *ControlPlaneServer) deleteResource(ctx context.Context, req *omnimeshv1
 	case "AuthorizationPolicy":
 		if err := s.authz.Delete(ctx, req.Namespace, req.Name); err != nil {
 			return nil, status.Errorf(codes.Internal, "%v", err)
+		}
+		return &omnimeshv1.DeleteResourceResponse{}, nil
+
+	case "BlockedNode":
+		if err := s.blocks.Unblock(ctx, req.Name); err != nil {
+			return nil, blockedNodeError(err)
 		}
 		return &omnimeshv1.DeleteResourceResponse{}, nil
 

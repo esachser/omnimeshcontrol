@@ -126,17 +126,17 @@ Somebody with administrator rights on a node can use the identities SPIRE gives 
 1. Find the SPIFFE ID of the node's SPIRE agent with `spire-server agent list`, and ban it with `spire-server agent ban -spiffeID <id>`. A ban lasts until the agent is deleted in SPIRE. Do not use `agent evict`, because an evicted agent can attest again.
 2. If the node had its own SPIRE entry (Windows and Linux servers), delete it.
 3. The certificates the node already has stay valid until they expire. So keep their lifetime short: set `default_x509_svid_ttl` in the SPIRE server explicitly, for example to `1h`. The sample configuration that ships with SPIRE 1.15.5 uses `48h`.
-4. Other agents and the control plane close the connections the node opened when its certificates expire. Connections that others opened to services on that node stay usable until E04-13 is done. To end everything at once, block the node in the network.
+4. Other agents and the control plane close their connections with the node when its certificates expire, in both directions. Agents without E04-11 and E04-13 do not, so upgrade all of them. To end everything at once, block the node in the network.
 5. Install the node again before it returns, and give the services that ran on it new secrets.
 
 A command that makes all other agents refuse a node at once is planned as E04-12.
 
 ### When a certificate expires on an open connection
 
-TLS verifies a certificate only when the connection opens, so both sides watch the time (E04-11):
+TLS verifies a certificate only when the connection opens, so both sides watch the time (E04-11, E04-13):
 
 - **Agent to control plane.** The control plane ends the stream when the node's certificate expires, with the status `Unavailable`. The agent connects again with its new certificate.
-- **Agent to agent.** The receiving agent closes the connection when the caller's certificate expires. A calling agent whose connection has open tunnels renews it before that, so that long connections of healthy services are not cut: over a connection opened with the new certificate it sends a secret derived from the TLS keys of the old one. The new handshake proves the identity, and the secret proves which connection belongs to it. A banned node gets no new certificate, so it cannot renew.
+- **Agent to agent.** Each agent closes the connection when the certificate of the other side expires. A calling agent whose connection has open tunnels renews it before that, so that long connections of healthy services are not cut: it opens another connection, where both sides show their present certificates, and sends a secret over it that is derived from the TLS keys of the old one. The new handshake proves both identities, and the secret proves that the old connection is between the same two. A banned node gets no new certificate, so it cannot renew.
 
 ### Agent side
 

@@ -138,6 +138,25 @@ TLS verifies a certificate only when the connection opens, so both sides watch t
 - **Agent to control plane.** The control plane ends the stream when the node's certificate expires, with the status `Unavailable`. The agent connects again with its new certificate.
 - **Agent to agent.** Each agent closes the connection when the certificate of the other side expires. A calling agent whose connection has open tunnels renews it before that, so that long connections of healthy services are not cut: it opens another connection, where both sides show their present certificates, and sends a secret over it that is derived from the TLS keys of the old one. The new handshake proves both identities, and the secret proves that the old connection is between the same two. A banned node gets no new certificate, so it cannot renew.
 
+### Which node opens a tunnel
+
+The TLS handshake between two agents shows the identities of the two services, not of the nodes. So the calling agent also proves its node (E04-10). With every tunnel and every connection renewal it sends a JWT that it signs with the private key of its own node SVID:
+
+| Part | Value |
+|---|---|
+| `x5c` header | The node certificate, so the receiver needs no other source for the key |
+| `sub` | The node id |
+| `aud` | The destination node, so a proof cannot be used against another node |
+| `exp` | One minute after signing. The clocks of two nodes may differ by one more minute |
+
+The receiving agent accepts it only if SPIRE issued the certificate, the certificate is still valid and it is the identity of the named node. Otherwise it refuses the tunnel. Policies, logs, metrics and the headers for the service use only this verified node.
+
+- There is no transition mode: upgraded agents refuse agents that send no proof, so all agents must be upgraded together. The control plane does not change.
+- The template of the node identity must be the same on every agent.
+- If the labels of the calling instance are not known, an `ALLOW` policy that selects source labels does not match, and a `DENY` policy matches if any instance of the service has the labels.
+- Two instances of one service on the same node with different labels still cannot be told apart.
+- The proof is not bound to the TLS connection. A copied proof works for at most two minutes, towards the same destination node only, and the copier also needs a certificate of the calling service.
+
 ### Agent side
 
 At startup the agent compares its own SVID with the identity of its configured node id. If they differ, it stops with a message that names both, instead of being refused by the control plane on every retry.
@@ -154,6 +173,8 @@ At startup the agent compares its own SVID with the identity of its configured n
 
 - **A node registry in the control plane**, mapping node ids to allowed SPIFFE IDs. This gives two sources of truth that can disagree, and autoscaled nodes would need to be added to it by some controller anyway. SPIRE already attests machines, so it is the better single point.
 - **Trusting the SPIRE agent's own ID** (`spiffe://<td>/spire/agent/...`). Its format depends on the attestor and does not carry the Omnimesh node id.
+
+- **A JWT-SVID from SPIRE as the node proof.** It would need a call to SPIRE for each destination node. The agent already holds the node key, so it can sign the proof itself.
 
 ## References
 

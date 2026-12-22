@@ -96,6 +96,11 @@ func newTestCA(t *testing.T, trustDomain string) *testCA {
 
 func (ca *testCA) svid(t *testing.T, id string) *x509svid.SVID {
 	t.Helper()
+	return ca.svidUntil(t, id, time.Now().Add(time.Hour))
+}
+
+func (ca *testCA) svidUntil(t *testing.T, id string, notAfter time.Time) *x509svid.SVID {
+	t.Helper()
 	u, err := url.Parse(id)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +111,7 @@ func (ca *testCA) svid(t *testing.T, id string) *x509svid.SVID {
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(time.Now().UnixNano()), URIs: []*url.URL{u},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: notAfter,
 		KeyUsage:    x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageServerAuth},
 	}
@@ -265,5 +270,58 @@ func TestSetServiceSPIFFEIDs(t *testing.T) {
 				t.Errorf("spiffe_id = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// The stream of an agent ends when its certificate expires, and a new stream on the same
+// connection is refused, because TLS does not verify the certificate again. The status
+// must not be one that agents take as a refusal of the node.
+func TestAgentStream_EndsWithCertificate(t *testing.T) {
+	ca := newTestCA(t, "omnimesh.local")
+	serverSVID := ca.svid(t, "spiffe://omnimesh.local/ns/omnimesh-system/sa/omnimeshcontrol")
+	ids, err := model.NewNodeIdentity("", "omnimesh.local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr, registrar := startAgentServer(t, credentials.NewTLS(tlsconfig.MTLSServerConfig(serverSVID, ca.bundle, tlsconfig.AuthorizeAny())), &ids)
+
+	expires := time.Now().Add(3 * time.Second).Truncate(time.Second)
+	clientTLS := tlsconfig.MTLSClientConfig(ca.svidUntil(t, "spiffe://omnimesh.local/omnimesh/node/node-a", expires), ca.bundle, tlsconfig.AuthorizeAny())
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(credentials.NewTLS(clientTLS)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	open := func() (omnimeshv1.AgentService_AgentStreamClient, error) {
+		stream, err := omnimeshv1.NewAgentServiceClient(conn).AgentStream(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := stream.Send(&omnimeshv1.AgentStreamRequest{Payload: &omnimeshv1.AgentStreamRequest_RegisterNode{
+			RegisterNode: &omnimeshv1.RegisterNodeRequest{NodeId: "node-a"},
+		}}); err != nil {
+			return nil, err
+		}
+		_, err = stream.Recv() // the full configuration
+		return stream, err
+	}
+	stream, err := open()
+	if err != nil {
+		t.Fatalf("open stream with a valid certificate: %v", err)
+	}
+	_, err = stream.Recv()
+	if now := time.Now(); now.Before(expires) {
+		t.Errorf("the stream ended %v before the certificate expired", expires.Sub(now))
+	}
+	if status.Code(err) != codes.Unavailable {
+		t.Errorf("stream status = %v, want Unavailable", err)
+	}
+	if _, err := open(); status.Code(err) != codes.Unavailable {
+		t.Errorf("second stream on the connection: error = %v, want Unavailable", err)
+	}
+	if nodes := registrar.registered(); len(nodes) != 1 {
+		t.Errorf("registered %v, want node-a once", nodes)
 	}
 }

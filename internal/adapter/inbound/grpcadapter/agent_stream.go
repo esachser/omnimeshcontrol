@@ -69,6 +69,44 @@ func newAgentConn(stream omnimeshv1.AgentService_AgentStreamServer, nodeID, addr
 	}
 }
 
+// certificateCheckInterval is how often the time is compared with the end of the agent's
+// certificate. A single long timer would not notice that the clock was changed or that the
+// machine slept.
+const certificateCheckInterval = time.Minute
+
+// errCertificateExpired asks the agent to connect again. The code is not Unauthenticated,
+// which agents take as a refusal of the node.
+var errCertificateExpired = status.Error(codes.Unavailable, "the node certificate of this connection expired, connect again with the new one")
+
+// endWithCertificate ends the stream when the certificate that opened its connection
+// expires, because TLS verifies a certificate only once. A healthy agent connects again
+// with its new certificate. One whose node was banned in SPIRE has none. The caller must
+// call the returned function when the stream ends.
+func (c *agentConn) endWithCertificate(expires time.Time) (stop func()) {
+	timer := time.NewTimer(untilCertificateCheck(expires))
+	done := make(chan struct{})
+	go func() {
+		defer timer.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-timer.C:
+			}
+			if !time.Now().Before(expires) {
+				c.cancel(errCertificateExpired)
+				return
+			}
+			timer.Reset(untilCertificateCheck(expires))
+		}
+	}()
+	return func() { close(done) }
+}
+
+func untilCertificateCheck(expires time.Time) time.Duration {
+	return max(0, min(time.Until(expires), certificateCheckInterval))
+}
+
 // enqueue adds an update without waiting for the agent. It reports true when the
 // queue was full: the queue is then dropped, and the agent gets a new full
 // configuration.

@@ -4,6 +4,7 @@ package grpcadapter
 
 import (
 	"context"
+	"crypto/x509"
 	"io"
 	"log/slog"
 	"sync"
@@ -73,18 +74,27 @@ func (s *AgentServer) RequireNodeIdentity(ids model.NodeIdentity, proofs outboun
 	s.serviceProofs = proofs
 }
 
-// peerSPIFFEID returns the SPIFFE ID of the leaf certificate the peer presented
-// over mTLS, or "" when there is none.
-func peerSPIFFEID(ctx context.Context) string {
+// peerCertificate returns the leaf certificate the peer presented over mTLS, or nil.
+func peerCertificate(ctx context.Context) *x509.Certificate {
 	p, ok := peer.FromContext(ctx)
 	if !ok {
-		return ""
+		return nil
 	}
 	tlsInfo, ok := p.AuthInfo.(credentials.TLSInfo)
 	if !ok || len(tlsInfo.State.PeerCertificates) == 0 {
+		return nil
+	}
+	return tlsInfo.State.PeerCertificates[0]
+}
+
+// peerSPIFFEID returns the SPIFFE ID of the leaf certificate the peer presented
+// over mTLS, or "" when there is none.
+func peerSPIFFEID(ctx context.Context) string {
+	leaf := peerCertificate(ctx)
+	if leaf == nil {
 		return ""
 	}
-	for _, uri := range tlsInfo.State.PeerCertificates[0].URIs {
+	for _, uri := range leaf.URIs {
 		if uri.Scheme == "spiffe" {
 			return uri.String()
 		}
@@ -141,6 +151,12 @@ func (s *AgentServer) AgentStream(stream omnimeshv1.AgentService_AgentStreamServ
 	conn := newAgentConn(stream, nodeID, reg.Addr, platformStr, reg.ConfirmsConfig)
 	defer conn.cancel(nil)
 	ctx = conn.ctx
+	if leaf := peerCertificate(ctx); leaf != nil {
+		if !time.Now().Before(leaf.NotAfter) { // a new stream on an old connection
+			return errCertificateExpired
+		}
+		defer conn.endWithCertificate(leaf.NotAfter)()
+	}
 	if err := s.claimNode(conn); err != nil {
 		return err
 	}
